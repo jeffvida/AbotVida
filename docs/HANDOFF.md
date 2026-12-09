@@ -13,7 +13,7 @@
   - Items are brand new with store warranty.
   - Valid ID and ATM card are required once approved (not needed to request a quote).
   - Payment by GCash, mobile banking or cash.
-  - Late payment penalty applies. **The exact amount is still to be decided** (set it in Settings).
+  - Late payment penalty: **₱500 for every late payment** (decided Dec 9).
   - Free delivery or meet-up for small items; the delivery charge is included in the price for large items.
   - Groceries are mostly paid in 1 month.
 
@@ -89,7 +89,7 @@
   - Route decided with the owner: form saves to the Sheet first + owner email, then Messenger hand-off. Messenger is never the only record.
 - Footer: Facebook Page, location, hours and DTI number (each hidden until filled in Settings), Check my balance, Write a review, Privacy notice.
 - **AbotVida Assistant chat bubble** (right side; above the bottom menu / Request bar on phones): welcome note after 3 s, once per visit; opens only when tapped; quick questions; product names link to the product; Messenger hand-off. Replies in the customer's language via Gemini. Monthly amounts are calculated in the Worker, not by the AI. Rules: always "service charge", no approval promises, no pressure, never asks for IDs/cards/addresses, shop topics only. Limits: 20 messages per visitor per hour and 600 per day (in memory, best effort) plus Gemini's own free-tier limits. Knows which product the customer is viewing (quick buttons change on product pages); budget finder from a code-built BUDGET GUIDE; reply tags [[req:ID:MONTHS]] and [[any:NAME]] become buttons that open the request form pre-filled (in-stock items and offered terms only). If all models are busy it waits 1.5 s and tries once more. Hidden until the Gemini key is set, on the owner dashboard, and while a form is open. Privacy notice mentions Gemini.
-- **Check my balance** (footer link, or the `#balance` address): the customer enters only their mobile number and sees every account on it with payments left (balance, next payment, schedule) plus requests still being reviewed. First name only; no contact details, notes or card. Limited to 20 lookups per number and 600 in total per hour. The owner accepted the trade-off that anyone who knows a number can see that customer's balance; a second check (e.g. first name) can be added later.
+- **Check my balance** (footer link, or the `#balance` address): the customer enters their mobile number **and their reference number or first name** (Dec 9) and sees every account on it with payments left (balance, next payment, schedule) plus requests still being reviewed. First name only; no contact details, notes or card. Limited to 20 lookups per number and 600 in total per hour. Shows receipts, a Pay safely note and a Suki thank-you (Dec 9).
 - Excel reader loads only when the owner imports a file, so the shop stays fast on mobile data.
 
 ## Website: owner side
@@ -121,13 +121,13 @@
   - schedule, Edit account (details, email, due dates, reminder settings and snooze, card used)
   - service charge status; one account per purchase
   - **Agreement** button (inside the account; only exists after approval): printable customer agreement; always white paper even in dark mode; terms include ownership until fully paid and return of the item after 2+ missed payments or unsettled late payments within 7 days of a written reminder, payments not refunded on return (Recto Law: can't also collect the balance after repossession; lawyer to review) (item, price, service charge, monthly amounts, schedule, terms, signature lines); print / save as PDF or copy as text. Have a lawyer review the wording.
-- **Payments:** method, reference number, notes, partial payments, remove a mistaken entry.
+- **Payments:** method, reference number, notes, partial payments, receipt numbers, edit or remove an entry, email a receipt.
 - **Reminders:**
   - overdue, due today, due soon, with copy-ready messages (overdue wording for late ones)
   - **automatic emails** (on/off in Settings), and "Reminder email sent …" on each customer
 - **Shop page:**
   - editable **Good to know** (text, icon, shows on: all / small / large / not groceries / groceries)
-  - editable **FAQ** (`{penalty}` and `{deliveryAreas}` placeholders)
+  - editable **FAQ** (`{penalty}`, `{deliveryAreas}` and `{paySafe}` placeholders)
   - **month choices for Request any item**
   - banners (picture banners are a fixed 3:1 shape; uploads are trimmed to 1500 × 500 (plain margins removed automatically; taller designs keep the middle; wider designs are kept whole on their main color); warnings for banners that open nothing), Happy customers toggle, reviews approval, customer photos
 - **Settings:**
@@ -147,7 +147,8 @@
    - Until this is done, Check my balance on the live shop shows a connection error, and the Chat assistant switch and chat logo don't reach customers.
 3. In the Sheet: AbotVida → **Set up email reminders**, and allow access.
 4. In the dashboard Settings:
-   - Messenger link, owner email, exact penalty amount
+   - Messenger link, owner email (penalty is now ₱500)
+   - Official payment accounts and Suki discount (after the Dec 9 update goes live)
    - Facebook Page, location, hours, delivery areas, privacy email
    - first-purchase limit (optional)
    - tick Automatic email reminders
@@ -193,7 +194,7 @@ On hold until the owner asks:
 1. Chat questions log in the owner dashboard (anonymous; flags unanswered questions; needs a privacy-notice line). Then: outside-hours message, gentle product-page chat note.
 2. "About AbotVida" section and a link to Facebook Page reviews, for trust.
 3. Custom domain (abotvida.com / .ph). When connected, update the og:url and og:image addresses in index.html.
-4. Optional: track penalties in balances; per-card limits; a second check on Check my balance.
+4. Optional: track penalties in balances; per-card limits; promos with start/end dates; referral codes; product variants; "Notify me" for sold-out items; activity log; customer data deletion requests.
 5. Business:
    - DTI BNRS, BIR, IPOPHL trademark search (name and AV mark)
    - claim social handles and the domain
