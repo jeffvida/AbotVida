@@ -63,6 +63,14 @@
 - **Code.gs version 2** must be pasted and deployed as a New version for: the balance second check, receipts on the balance page, `paidOff` count, `payAccounts`/`sukiOff` reaching customers, Suki line in emails, receipt/paidoff email logging.
 - Still needed from the owner: official payment account names, Suki discount amount, privacy email (optional).
 
+## Dec 9, 2026: Raffle wheel (branch preview/raffle)
+- **Page:** `site/raffle.html` → live at `/raffle.html` once on main. Not linked from the shop; `noindex`.
+- **Host view:** participants (add, paste many, edit, delete, search, duplicate warning), prizes (add, edit, delete, quantity, drag or ↑/↓ to order; top prize drawn first), navy/orange wheel with the current prize in the hub, "Remove winner after draw" switch, Redraw (optional: keep that person off the wheel), bonus draws when prizes run out, winners list with Void/Restore and Copy, settings (sound, confetti, spin length, event title, full screen, reset draw, clear lists). Saved on the device (`abotvida-raffle-v1`).
+- **Winner display:** `/raffle.html#display` (also `#results`). Full-screen navy stage: Up next prize → name reel while spinning → winner with confetti; winners board and prize progress. Same device: updates instantly from the host tab. Other devices: polls `/api/raffle` every 3 s.
+- **Shared results:** the host signs in with the owner password (same token as the dashboard, `abotvida-owner-token`). Every change is saved to the Sheet (`raffleSave`): hidden tab "Raffle data" holds the full raffle, tab "Raffle" lists winners. "Load from Sheet" continues on another device. The public answer (`raffle` GET → `rafflePublic`) has title, prizes, winners and the current spin only; participant names show only in the spin reel.
+- **Worker:** `/api/raffle` caches the Sheet answer for 2 s (memory + edge cache) so many viewers don't overload Apps Script.
+- **Owner to-do:** paste Code.gs v3 → Deploy → Manage deployments → Edit → New version. Until then the host shows "Sheet needs the new Code.gs" and the display works only on the host's device.
+
 ## Website: customer side
 - Header: logo, search, dark/light toggle, Messenger (icon only on phones). No visible Owner button for visitors.
 - Home page, in order:

@@ -27,9 +27,30 @@ export default {
       try { return await chat(request, env); }
       catch (e) { console.log('chat error', e && e.stack || e); return json({ ok: false, error: 'busy', why: 'exception: ' + String(e && e.message || e).slice(0, 120) }, 200); }
     }
+    if (url.pathname === '/api/raffle') return raffle(ctx);
     return env.ASSETS.fetch(request);
   },
 };
+
+/* ---------------- Raffle winner display (site/raffle.html#display) ----------------
+   Many phones and a projector poll this every few seconds. The answer is cached for 2 seconds
+   (in memory and in Cloudflare's edge cache) so the Google Sheet gets at most a few calls a second. */
+let rf = null, rfAt = 0;
+async function raffle(ctx) {
+  if (rf && Date.now() - rfAt < 2000) return json(rf);
+  const key = new Request('https://raffle.cache/api/raffle'), cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) { try { rf = await hit.clone().json(); rfAt = Date.now(); } catch (e) {} return json(rf || { ok: false, error: 'busy' }); }
+  try {
+    const r = await fetch(SHEET_API + '?action=raffle', { redirect: 'follow' });
+    const d = await r.json();
+    if (d && d.ok) {
+      rf = d; rfAt = Date.now();
+      ctx.waitUntil(cache.put(key, new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2' } })));
+    }
+    return json(d);
+  } catch (e) { return rf ? json(rf) : json({ ok: false, error: 'busy' }); }
+}
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AbotVida Raffle</title>
+<meta name="claude:search" content="The AbotVida raffle wheel and live winner board. The host adds participants and a ranked prize list, spins a navy and orange prize wheel, and redraws when needed; a full-screen display shows each winner and the winners list as they are drawn. Works like a lucky draw or spin-the-wheel name picker for a shop party.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap">
+<style>
+/* VOICE: festive but on-brand — the AbotVida shop throwing its year-end lucky draw
+   IDEA: the shop's AV ribbon turned into a stage prize wheel, with a live winners board on a big screen
+   PICTURE: the wheel (host) / one giant winner name under the logo (display)
+   COLOUR and TYPE: logo navy #103568 + orange gradient #FFB21A→#F4510B, page #EEF2F7, dark navy layers; Montserrat, wordmark Abot navy + Vida orange
+   LAYOUT: host = wheel left, tabbed panel right, stacked on phones; display = full-bleed navy stage, winner centre, board below */
+:root{color-scheme:light dark;--page:light-dark(#EEF2F7,#0A1230);--card:light-dark(#fff,#15204A);--soft:light-dark(#E9EEF8,#1D2B5C);--ink:light-dark(#14234B,#EEF1F8);--mute:light-dark(#5D6681,#A8B1CB);--line:light-dark(#E4E8F0,#26346A);--navy:#103568;--orange:#F7801E;--og:linear-gradient(135deg,#FFB21A,#FF7900 48%,#F4510B);--brand:light-dark(#103568,#EEF1F8);--price:light-dark(#B3550A,#FFB21A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Montserrat,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--soft);font-weight:700}
+a{color:var(--brand)}
+:focus-visible{outline:3px solid #FFB21A;outline-offset:2px}
+input,textarea,select{font-size:16px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+.mute{color:var(--mute)}
+.wm{font-weight:800;letter-spacing:-.02em;white-space:nowrap}.wm b{color:var(--brand)}.wm i{font-style:normal;color:#FF7900}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="av-o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB21A"/><stop offset=".48" stop-color="#FF7900"/><stop offset="1" stop-color="#F4510B"/></linearGradient>
+<symbol id="av-mark" viewBox="205 38 985 568"><g transform="translate(0 5)"><path fill="var(--mk,#103568)" d="M220 515 L425 150 C466 78 530 45 600 45 C671 45 735 80 775 150 L900 365 L842 470 L735 285 C704 232 659 205 600 205 C541 205 496 232 465 285 L335 515 Z"/><path fill="url(#av-o)" d="M220 515 C300 425 383 365 475 330 C559 297 655 298 733 337 C788 365 824 411 862 456 L1010 185 L1125 185 L929 525 C906 565 870 590 827 590 C780 590 746 565 715 528 L660 462 C614 406 548 393 485 415 C405 443 349 493 300 515 Z"/><g transform="rotate(-16 615 275)"><rect x="495" y="220" width="255" height="145" rx="22" fill="#103568" stroke="#fff" stroke-width="13"/><rect x="526" y="260" width="54" height="48" rx="8" fill="#FFB21A"/><path d="M544 260 V308 M562 260 V308 M526 284 H580" stroke="#F28A00" stroke-width="5" fill="none"/><path d="M614 270 H706 M614 300 H690" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none"/></g><g stroke="#FF7900" stroke-linecap="round" stroke-width="22"><path d="M1062 112 L1080 72"/><path d="M1105 135 L1140 104"/><path d="M1128 176 L1170 160"/></g></g></symbol></defs></svg>
+
+<!-- ======================= HOST ======================= -->
+<div id="host">
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px max(4vw,16px) 0;max-width:1320px;margin:auto}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:64px;height:37px;--mk:var(--brand)}
+.brand h1{margin:0;font-size:clamp(24px,3.4vw,36px);line-height:1.05}
+.brand h1 small{display:block;font-size:14px;font-weight:600;color:var(--mute);letter-spacing:0}
+.stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sc,#A8B1CB);margin-right:7px;vertical-align:1px}
+.showbtn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:var(--navy);color:#fff;border-radius:999px;padding:0 18px;min-height:44px;font-weight:700;font-size:14px}
+</style>
+<header>
+  <div class="brand"><svg aria-hidden="true"><use href="#av-mark"/></svg><h1><span class="wm"><b>Abot</b><i>Vida</i></span> <span id="hTitle">Raffle</span><small>Mas abot, mas saya.</small></h1></div>
+  <div class="stats"><span id="stats" class="stats"></span><span class="chip sync" id="syncChip">Not shared</span><a class="showbtn" href="#display" target="_blank" rel="noopener" id="openDisp">Open winner display ↗</a></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:18px max(4vw,16px) 40px;max-width:1320px;margin:auto;align-items:start}
+.stage{position:sticky;top:12px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.wheelbox{position:relative;width:min(100%,640px);aspect-ratio:1}
+.wheelbox canvas{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 14px 26px rgba(16,53,104,.28))}
+.pointer{position:absolute;left:50%;top:-12px;transform:translateX(-50%);width:54px;z-index:2;filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:31%;aspect-ratio:1;border-radius:50%;background:var(--card);border:7px solid #103568;box-shadow:0 0 0 5px #FF7900;display:grid;place-content:center;text-align:center;padding:10px;z-index:1}
+.hub svg{width:46%;height:auto;aspect-ratio:985/568;margin:0 auto 4px;--mk:var(--brand)}
+.hub small{font-size:clamp(10px,1.3vw,12px);color:var(--mute);font-weight:700}
+.hub b{font-size:clamp(12px,2vw,19px);line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--price)}
+.empty{position:absolute;inset:0;display:none;place-content:center;text-align:center;font-weight:700;color:var(--mute);padding:20%}
+.controls{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
+#spin{background:var(--og);color:#14234B;font-size:24px;font-weight:800;min-height:62px;padding:0 48px;border-radius:999px;box-shadow:0 6px 0 #B3550A;transition:transform .1s}
+#spin:active{transform:translateY(3px);box-shadow:0 3px 0 #B3550A}
+#spin:disabled{opacity:.55;cursor:not-allowed}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;cursor:pointer;user-select:none}
+.toggle input{width:22px;height:22px;min-height:0;accent-color:#F7801E;flex:none}
+.hint{font-size:13px;margin:0;text-align:center}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
+</style>
+<main>
+<section class="stage" aria-label="Raffle wheel">
+  <div class="wheelbox" id="wb">
+    <svg class="pointer" viewBox="0 0 52 60" aria-hidden="true"><path d="M26 58 4 10a22 22 0 1 1 44 0Z" fill="url(#av-o)" stroke="#fff" stroke-width="4"/><circle cx="26" cy="20" r="7" fill="#103568"/></svg>
+    <canvas id="wheel" aria-label="Spinning wheel of participant names"></canvas>
+    <div class="hub"><svg aria-hidden="true"><use href="#av-mark"/></svg><small id="hubTop">Drawing for</small><b id="hubPrize"></b></div>
+    <div class="empty" id="empty">Add participants to fill the wheel</div>
+  </div>
+  <div class="controls">
+    <button id="spin">Spin</button>
+    <label class="toggle"><input type="checkbox" id="removeT"> Remove winner after draw</label>
+  </div>
+  <p class="hint mute">Press Space to spin · Prizes are drawn top to bottom</p>
+</section>
+
+<style>
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 6px 20px rgba(20,35,75,.08)}
+.tabs{display:flex;overflow-x:auto;border-bottom:1.5px solid var(--line)}
+.tabs button{flex:1 0 auto;background:none;border-radius:0;border-bottom:4px solid transparent;margin-bottom:-1.5px;color:var(--mute);font-size:15px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:#F7801E}
+.tabs .n{font-size:12px;background:var(--soft);border-radius:999px;padding:1px 8px;margin-left:6px}
+.pane{padding:18px;display:none}.pane.on{display:block}
+.row{display:flex;gap:8px;align-items:center}.row>input{flex:1}
+.add{background:var(--navy);color:#fff}
+ul.list{list-style:none;margin:14px 0 0;padding:0;max-height:min(56vh,520px);overflow-y:auto}
+ul.list li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
+ul.list li .nm{flex:1;overflow-wrap:anywhere;font-weight:600}
+ul.list li .nm small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.ib{min-height:40px;min-width:40px;padding:0 10px;font-size:14px;background:transparent;border:1.5px solid var(--line)}
+.ib.del{color:#C0392B}.ib:disabled{opacity:.3;cursor:default}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.t-next{background:var(--og);color:#14234B}.t-done{background:#1E8A5A;color:#fff}.t-wait{background:var(--soft)}
+.rank{font-weight:800;font-size:18px;width:28px;text-align:center;color:#F7801E}
+li[draggable=true]{cursor:grab}li.over{background:var(--soft)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:36px;padding-top:6px}
+textarea{min-height:110px;margin:8px 0;resize:vertical}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:space-between;align-items:center}
+.ghost{background:none;border:1.5px solid var(--line);font-size:14px}
+.sample{font-size:13px;margin:10px 0 0}
+.void .nm{text-decoration:line-through;opacity:.6}
+.set{gap:16px}.set.on{display:grid}
+.set label.f2{display:grid;gap:6px;font-weight:700}
+.box{border:1.5px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.box h3{margin:0;font-size:16px}.box p{margin:0;font-size:14px}
+.dz{border-top:1.5px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+.dz button{background:none;border:1.5px solid #C0392B;color:#C0392B;font-size:14px}
+code{overflow-wrap:anywhere;font-size:13px;background:var(--soft);padding:2px 6px;border-radius:6px}
+</style>
+<section class="panel" aria-label="Raffle setup">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="people" aria-selected="true">Participants<span class="n" id="nP"></span></button>
+    <button role="tab" data-t="prizes" aria-selected="false">Prizes<span class="n" id="nZ"></span></button>
+    <button role="tab" data-t="wins" aria-selected="false">Winners<span class="n" id="nW"></span></button>
+    <button role="tab" data-t="set" aria-selected="false">Settings</button>
+  </div>
+
+  <div class="pane on" id="p-people">
+    <form class="row" id="addP"><input id="inP" placeholder="Participant name" autocomplete="off"><button class="add">Add</button></form>
+    <details><summary>Paste many names at once</summary>
+      <textarea id="bulk" placeholder="One name per line, or separated by commas"></textarea>
+      <button class="add" id="bulkBtn">Add all</button>
+    </details>
+    <div class="row" style="margin-top:12px"><input id="q" placeholder="Search participants" type="search"></div>
+    <p class="sample mute" id="sampleNote">Sample names loaded so you can try it. Replace them with your own.</p>
+    <ul class="list" id="peopleList"></ul>
+  </div>
+
+  <div class="pane" id="p-prizes">
+    <form class="row" id="addZ"><input id="inZ" placeholder="Prize name" autocomplete="off"><input id="inQ" type="number" min="1" value="1" style="width:84px;flex:none" aria-label="Quantity"><button class="add">Add</button></form>
+    <p class="hint mute" style="margin-top:10px;text-align:start">Drag rows or use the arrows. The top prize is drawn first. Quantity 3 means three winners get that prize.</p>
+    <ul class="list" id="prizeList"></ul>
+  </div>
+
+  <div class="pane" id="p-wins">
+    <ul class="list" id="winList" style="margin-top:0"></ul>
+    <div class="bar"><span class="mute" id="copyMsg"></span><button class="ghost" id="copyW">Copy winners list</button></div>
+  </div>
+
+  <div class="pane set" id="p-set">
+    <div class="box" id="shareBox">
+      <h3>Shared results</h3>
+      <p class="mute" id="shareTxt"></p>
+      <form class="row" id="loginF"><input id="pw" type="password" placeholder="Owner password" autocomplete="current-password"><button class="add">Sign in</button></form>
+      <div class="row" style="flex-wrap:wrap"><button class="ghost" id="copyLink">Copy display link</button><button class="ghost" id="pushNow">Save to Sheet now</button><button class="ghost" id="pullNow">Load from Sheet</button></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="sRemove"> Remove winner from the wheel after each draw</label>
+    <label class="toggle"><input type="checkbox" id="sSound"> Ticking sound while spinning</label>
+    <label class="toggle"><input type="checkbox" id="sConf"> Confetti for winners</label>
+    <label class="f2">Spin length<select id="sDur"><option value="3">Quick · 3 s</option><option value="6">Normal · 6 s</option><option value="10">Dramatic · 10 s</option></select></label>
+    <label class="f2">Event title<input id="sTitle" placeholder="Raffle" maxlength="60"></label>
+    <div class="dz">
+      <button id="fs">Full screen</button>
+      <button id="resetDraw">Reset draw (keep lists)</button>
+      <button id="clearP">Clear participants</button>
+      <button id="clearZ">Clear prizes</button>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+
+<!-- ======================= DISPLAY ======================= -->
+<div id="display" hidden>
+<style>
+#display{min-height:100vh;min-height:100dvh;background:radial-gradient(120% 80% at 50% 0%,#1D3F7A 0%,#103568 35%,#0A1230 100%);color:#fff;display:flex;flex-direction:column;padding:clamp(16px,3vw,40px);gap:clamp(16px,3vh,32px)}
+#display[hidden]{display:none}
+.dtop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dtop .brand svg{width:clamp(70px,8vw,110px);height:auto;aspect-ratio:985/568;--mk:#fff}
+.dtop h1{font-size:clamp(24px,3.4vw,44px);color:#fff}.dtop .wm b{color:#fff}
+.live{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;background:rgba(255,255,255,.1);border-radius:999px;padding:8px 14px}
+.live::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--lc,#FFB21A);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.dfs{background:rgba(255,255,255,.1);color:#fff;font-size:14px;min-height:40px}
+.hero{flex:1;display:grid;place-content:center;text-align:center;gap:10px;min-height:46vh}
+.hero .lbl{font-size:clamp(16px,2.2vw,26px);font-weight:700;color:#FFB21A}
+.hero .big{font-size:clamp(40px,9vw,128px);font-weight:800;line-height:1.02;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere;margin:0}
+.hero .big.reel{color:rgba(255,255,255,.85)}
+.hero .big.win{background:var(--og);-webkit-background-clip:text;background-clip:text;color:transparent;animation:reveal .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes reveal{from{transform:scale(.6);opacity:0}}
+.hero .pz{font-size:clamp(20px,3.4vw,40px);font-weight:700;margin:0;text-wrap:balance}
+.board{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(12px,2vw,24px)}
+.bcard{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px 18px}
+.bcard h2{margin:0 0 8px;font-size:16px;color:#FFB21A}
+.wl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 18px;max-height:30vh;overflow:auto}
+.wl li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.wl li b{overflow-wrap:anywhere}.wl li span{color:#FFC98F;font-size:14px;text-align:end}
+.pl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pl li{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.pl li.done{opacity:.5;text-decoration:line-through}.pl li.next{color:#FFB21A;font-weight:700}
+.dempty{color:rgba(255,255,255,.6)}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.hero{min-height:38vh}}
+</style>
+  <div class="dtop">
+    <div class="brand"><svg aria-hidden="true"><use href="#av-mark"/></svg><h1><span class="wm"><b>Abot</b><i>Vida</i></span> <span id="dTitle">Raffle</span></h1></div>
+    <div class="row"><span class="live" id="dLive">Connecting…</span><button class="dfs" id="dFs">Full screen</button></div>
+  </div>
+  <div class="hero" aria-live="polite">
+    <div class="lbl" id="dLbl">Up next</div>
+    <p class="big" id="dBig">Get ready!</p>
+    <p class="pz" id="dPz"></p>
+  </div>
+  <div class="board">
+    <div class="bcard"><h2>Winners</h2><ul class="wl" id="dWins"></ul></div>
+    <div class="bcard"><h2>Prizes</h2><ul class="pl" id="dPrizes"></ul></div>
+  </div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(10,18,48,.6);display:none;place-items:center;z-index:20;padding:16px}
+.modal.on{display:grid}
+.mcard{background:var(--card);border-radius:22px;padding:28px clamp(18px,4vw,40px);text-align:center;max-width:520px;width:100%;border-top:8px solid #FF7900;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.mcard small{font-weight:700;color:var(--mute)}
+.mcard h2{font-size:clamp(32px,7vw,50px);line-height:1.05;margin:6px 0 10px;overflow-wrap:anywhere;color:var(--brand);font-weight:800}
+.mcard .pz{font-size:20px;font-weight:700;margin:0 0 18px;color:var(--price)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ok{background:var(--og);color:#14234B;padding:0 28px}
+.mcard .toggle{justify-content:center;font-weight:500;font-size:15px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30;width:100%;height:100%}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14234B;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+</style>
+<div class="modal" id="winM" role="dialog" aria-modal="true" aria-labelledby="wName">
+  <div class="mcard">
+    <small id="wLbl">Winner</small>
+    <h2 id="wName"></h2>
+    <p class="pz" id="wPrize"></p>
+    <label class="toggle"><input type="checkbox" id="wEx" checked> On redraw, keep this person off the wheel</label>
+    <div class="acts" style="margin-top:12px"><button class="ok" id="wOk">Confirm winner</button><button id="wRe">Redraw this prize</button></div>
+  </div>
+</div>
+<div class="modal" id="edM" role="dialog" aria-modal="true" aria-labelledby="edT">
+  <form class="mcard" id="edF" style="text-align:start">
+    <h2 id="edT" style="font-size:26px">Edit</h2>
+    <label style="display:grid;gap:6px;font-weight:700">Name<input id="edN" required></label>
+    <label id="edQW" style="display:grid;gap:6px;font-weight:700;margin-top:10px">Quantity<input id="edQ" type="number" min="1"></label>
+    <div class="acts" style="margin-top:18px;justify-content:flex-end"><button type="button" id="edX">Cancel</button><button class="ok">Save</button></div>
+  </form>
+</div>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* Same backend as the shop (site/index.html). Owner actions go straight to Apps Script; the public display reads /api/raffle through the Worker cache. */
+const API_URL='https://script.google.com/macros/s/AKfycbwn66tGLtX6le9O7Zrhe3dhK8J6JinUoP-u6D95q_6EeoDVVVfxnf4WNQdver3BWBPUDQ/exec';
+const PUB_URL='/api/raffle', TOKEN_KEY='abotvida-owner-token', KEY='abotvida-raffle-v1', LIVE_KEY='abotvida-raffle-live';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)};
+const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fmtT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+let bc=null;try{bc=new BroadcastChannel('abotvida-raffle')}catch(e){}
+
+/* ---------- state ---------- */
+const sampleNames=['Maria Santos','Juan dela Cruz','Ana Reyes','Carlo Mendoza','Bea Villanueva','Paolo Garcia','Liza Ramos','Miguel Torres','Joy Bautista','Rafael Cruz','Kim Navarro','Tess Aquino'];
+const DEF={remove:true,sound:true,confetti:true,dur:6,title:'',live:{state:'idle'},updatedAt:0};
+const fresh=()=>Object.assign({},DEF,{people:sampleNames.map(n=>({id:uid(),name:n})),prizes:[{id:uid(),name:'Consolation gift pack',qty:3},{id:uid(),name:'Bluetooth speaker',qty:1},{id:uid(),name:'Smartwatch',qty:1},{id:uid(),name:'Grand prize: 55" Smart TV',qty:1}],winners:[],sample:true});
+let S;try{const x=JSON.parse(localStorage.getItem(KEY));S=x?Object.assign({},DEF,x):fresh()}catch(e){S=fresh()}
+let token='';try{token=localStorage.getItem(TOKEN_KEY)||''}catch(e){}
+
+const active=()=>S.winners.filter(w=>!w.void);
+const outIds=()=>{const s=new Set();for(const w of S.winners){if(!w.void&&w.removed)s.add(w.pid);if(w.void&&w.exclude)s.add(w.pid)}return s};
+const pool=()=>{const o=outIds();return S.people.filter(p=>!o.has(p.id))};
+const wonCount=()=>{const c={};for(const w of active())if(w.prizeId)c[w.prizeId]=(c[w.prizeId]||0)+1;return c};
+const nextSlot=()=>{const c=wonCount();for(const z of S.prizes){const n=c[z.id]||0;if(n<z.qty)return{z,n:n+1}}return null};
+/* Public snapshot: what the display shows. Apps Script builds the same shape (rafflePublic in Code.gs). */
+function pubFrom(st){
+  const c={};for(const w of st.winners)if(!w.void&&w.prizeId)c[w.prizeId]=(c[w.prizeId]||0)+1;
+  let nx=null;for(const z of st.prizes){const n=c[z.id]||0;if(n<z.qty){nx={name:z.name,num:n+1,qty:z.qty};break}}
+  const lv=st.live||{state:'idle'},lw=lv.winnerId&&st.winners.find(w=>w.id===lv.winnerId&&!w.void);
+  return{ok:true,title:st.title||'',updatedAt:st.updatedAt||0,next:nx,
+    prizes:st.prizes.map(z=>({name:z.name,qty:z.qty,drawn:Math.min(c[z.id]||0,z.qty)})),
+    winners:st.winners.filter(w=>!w.void).map(w=>({id:w.id,name:w.name,prize:w.prizeName||'',num:w.num||0,qty:w.qty||0,t:w.t})),
+    live:{state:lv.state==='winner'&&!lw?'idle':lv.state,at:lv.at||0,prize:lv.prize||'',reel:lv.state==='spinning'?(lv.reel||[]):[],winner:lw?{id:lw.id,name:lw.name,prize:lw.prizeName||'',num:lw.num||0,qty:lw.qty||0}:null}};
+}
+
+/* ---------- saving & sharing ---------- */
+let pushT=null,pushing=false,pushAgain=false,syncState='';
+function setSync(s,txt){syncState=s;const c=$('#syncChip');c.textContent=txt;c.style.setProperty('--sc',{ok:'#1E8A5A',busy:'#FFB21A',err:'#C0392B',off:'#A8B1CB'}[s]);shareText()}
+function save(now){
+  S.updatedAt=Date.now();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  const p=JSON.stringify(pubFrom(S));
+  try{localStorage.setItem(LIVE_KEY,p)}catch(e){}
+  try{bc&&bc.postMessage(p)}catch(e){}
+  if(!token)return;
+  clearTimeout(pushT);pushT=setTimeout(push,now?0:1500);
+}
+async function post(body){const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(body)});if(!r.ok)throw new Error('net');return r.json()}
+async function push(){
+  if(!token)return;
+  if(pushing){pushAgain=true;return}
+  pushing=true;setSync('busy','Saving…');
+  try{const r=await post({action:'raffleSave',token,state:S});
+    if(r&&r.ok)setSync('ok','Shared · saved '+fmtT(Date.now()));
+    else if(r&&r.error==='auth')signedOut();
+    else if(r&&r.error==='unknown')setSync('err','Sheet needs the new Code.gs');
+    else setSync('err','Not saved · will retry');
+    if(r&&!r.ok&&r.error!=='auth')setTimeout(push,8000);
+  }catch(e){setSync('err','Offline · will retry');setTimeout(push,8000)}
+  pushing=false;if(pushAgain){pushAgain=false;push()}
+}
+function signedOut(){token='';try{localStorage.removeItem(TOKEN_KEY)}catch(e){}setSync('off','Not shared · sign in');}
+async function pull(manual){
+  if(!token){if(manual)toast('Sign in first');return}
+  try{const r=await post({action:'raffleLoad',token});
+    if(r&&r.ok&&r.state&&r.state.people){
+      if(!manual&&(S.updatedAt||0)>(r.state.updatedAt||0)){save(true)}else if(manual||(r.state.updatedAt||0)>(S.updatedAt||0)){S=Object.assign({},DEF,r.state);S.live={state:'idle'};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();toast('Loaded the shared raffle from the Sheet')}
+      setSync('ok','Shared · up to date');
+    }else if(r&&r.ok){setSync('ok','Shared · ready');if(manual)toast('Nothing saved in the Sheet yet')}
+    else if(r&&r.error==='auth')signedOut();
+    else if(r&&r.error==='unknown')setSync('err','Sheet needs the new Code.gs');
+  }catch(e){setSync('err','Offline · saved on this device')}
+}
+function shareText(){
+  const t=$('#shareTxt');if(!t)return;
+  $('#loginF').style.display=token?'none':'flex';
+  $('#pushNow').style.display=$('#pullNow').style.display=token?'':'none';
+  t.textContent=token?'Signed in as owner. Every change is saved to the AbotVida Sheet, and anyone with the display link sees winners live, on any device.'
+    :'Sign in with your owner password to save the raffle to the AbotVida Sheet and show winners live on other devices. Without it, the display works only in another tab on this device.';
+}
+
+/* ---------- wheel ---------- */
+const cv=$('#wheel'),ctx=cv.getContext('2d');
+const COL=[['#103568','#fff'],['#FF7900','#14234B'],['#FFB21A','#14234B'],['#14234B','#fff'],['#F4510B','#fff'],['#E9EEF8','#103568']];
+let rot=0,spinning=false,frozen=null;
+function draw(){
+  if($('#host').hidden)return;
+  const b=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!b.width)return;
+  cv.width=b.width*dpr;cv.height=b.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const W=b.width,c=W/2,r=c-10,L=frozen||pool(),n=L.length;
+  ctx.clearRect(0,0,W,W);$('#empty').style.display=n?'none':'grid';
+  ctx.beginPath();ctx.arc(c,c,r+8,0,7);ctx.fillStyle='#103568';ctx.fill();
+  if(!n){ctx.beginPath();ctx.arc(c,c,r,0,7);ctx.fillStyle='#E9EEF8';ctx.fill();return}
+  const a=2*Math.PI/n;
+  for(let i=0;i<n;i++){
+    let k=i%COL.length;if(i===n-1&&n>1&&k===0)k=2;
+    const s=-Math.PI/2+rot+i*a;
+    ctx.beginPath();ctx.moveTo(c,c);ctx.arc(c,c,r,s,s+a);ctx.closePath();ctx.fillStyle=COL[k][0];ctx.fill();
+    if(n>1){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.stroke()}
+    if(n<=150){ctx.save();ctx.translate(c,c);ctx.rotate(s+a/2);
+      const fs=Math.max(9,Math.min(21,a*r*.5,r*.085));ctx.font=`700 ${fs}px Montserrat,sans-serif`;ctx.fillStyle=COL[k][1];ctx.textAlign='right';ctx.textBaseline='middle';
+      let t=L[i].name;const max=r*.6;if(ctx.measureText(t).width>max){while(t.length>1&&ctx.measureText(t+'…').width>max)t=t.slice(0,-1);t+='…'}
+      ctx.fillText(t,r-16,0);ctx.restore()}
+  }
+  const m=Math.min(n,48)||24;for(let i=0;i<m;i++){const s=-Math.PI/2+rot+i*2*Math.PI/m;ctx.beginPath();ctx.arc(c+Math.cos(s)*(r+4),c+Math.sin(s)*(r+4),2.6,0,7);ctx.fillStyle=i%2?'#FFB21A':'#fff';ctx.fill()}
+}
+const wro=new ResizeObserver(draw);wro.observe($('#wb'));
+
+let actx=null;
+function beep(f,t0,d,type,v){try{const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g).connect(actx.destination);o.start(t0);o.stop(t0+d+.02)}catch(e){}}
+const tick=()=>{if(S.sound&&actx)beep(900+Math.random()*200,actx.currentTime,.05,'triangle',.12)};
+const fanfare=()=>{if(S.sound&&actx)[523,659,784,1047].forEach((f,i)=>beep(f,actx.currentTime+i*.12,.3,'square',.07))};
+
+let lastWin=null;
+function spin(){
+  if(spinning||$('#winM').classList.contains('on')||$('#host').hidden)return;
+  const L=pool();
+  if(!L.length){toast(S.people.length?'Everyone has been drawn. Turn off "Remove winner" or reset the draw.':'Add participants first');return}
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
+  frozen=L;spinning=true;$('#spin').disabled=true;
+  const n=L.length,a=2*Math.PI/n,k=rnd(n),f=.15+Math.random()*.7,T=2*Math.PI;
+  const sl=nextSlot(),reel=[];for(let i=0;i<Math.min(40,n);i++)reel.push(L[rnd(n)].name);
+  S.live={state:'spinning',at:Date.now(),prize:sl?sl.z.name:'',reel};save(true);
+  const target=-(k+f)*a,end=target+Math.ceil((rot+(4+S.dur/2)*T-target)/T)*T,start=rot,dur=S.dur*1000,t0=performance.now();
+  let last=-1;
+  const step=now=>{const p=reduce()?1:Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,4);rot=start+(end-start)*e;
+    const idx=Math.floor((((-rot)%T)+T)%T/a);if(idx!==last){last=idx;tick()}draw();
+    if(p<1)requestAnimationFrame(step);else finish(L[k])};
+  requestAnimationFrame(step);
+}
+function finish(p){
+  rot%=2*Math.PI;spinning=false;const sl=nextSlot();
+  lastWin={id:uid(),pid:p.id,name:p.name,prizeId:sl?sl.z.id:null,prizeName:sl?sl.z.name:null,num:sl?sl.n:0,qty:sl?sl.z.qty:0,t:Date.now(),removed:S.remove,void:false};
+  S.winners.push(lastWin);S.live={state:'winner',at:Date.now(),winnerId:lastWin.id};save(true);
+  $('#wLbl').textContent=sl?'Winner':'Bonus draw';$('#wName').textContent=p.name;
+  $('#wPrize').textContent=sl?sl.z.name+(sl.z.qty>1?` (${sl.n} of ${sl.z.qty})`:''):'No prizes left. Name drawn only.';
+  $('#winM').classList.add('on');$('#wOk').focus();fanfare();if(S.confetti)confetti();renderLists();
+}
+function closeWin(){$('#winM').classList.remove('on');frozen=null;$('#spin').disabled=false;render()}
+$('#wOk').onclick=closeWin;
+$('#wRe').onclick=()=>{if(lastWin){lastWin.void=true;lastWin.exclude=$('#wEx').checked;S.live={state:'idle'};save(true)}closeWin();setTimeout(spin,250)};
+$('#spin').onclick=spin;
+addEventListener('keydown',e=>{if($('#host').hidden)return;if(e.code==='Space'&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();spin()}if(e.key==='Escape'){if($('#winM').classList.contains('on'))closeWin();$('#edM').classList.remove('on')}});
+
+/* ---------- confetti ---------- */
+const cf=$('#confetti'),cx=cf.getContext('2d');
+function confetti(){
+  if(reduce())return;cf.width=innerWidth;cf.height=innerHeight;
+  const cols=['#FF7900','#FFB21A','#F4510B','#103568','#fff','#E9EEF8'];
+  const P=Array.from({length:170},()=>({x:innerWidth/2+(Math.random()-.5)*240,y:innerHeight*.42,vx:(Math.random()-.5)*17,vy:-Math.random()*17-4,s:6+Math.random()*7,c:cols[rnd(cols.length)],r:Math.random()*6,vr:(Math.random()-.5)*.4}));
+  const t0=performance.now();
+  const f=now=>{cx.clearRect(0,0,cf.width,cf.height);for(const p of P){p.vy+=.45;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()}
+    if(now-t0<3400)requestAnimationFrame(f);else cx.clearRect(0,0,cf.width,cf.height)};
+  requestAnimationFrame(f);
+}
+
+/* ---------- host lists ---------- */
+function renderLists(){
+  const q=$('#q').value.trim().toLowerCase(),o=outIds(),wonBy={};
+  for(const w of active())(wonBy[w.pid]=wonBy[w.pid]||[]).push(w.prizeName||'Bonus draw');
+  const PL=S.people.filter(p=>p.name.toLowerCase().includes(q));
+  $('#peopleList').innerHTML=PL.length?PL.map(p=>`<li><span class="nm">${esc(p.name)}<small>${wonBy[p.id]?'Won: '+esc(wonBy[p.id].join(', ')):''}${o.has(p.id)?' · off the wheel':''}</small></span>
+    <button class="ib" data-ep="${p.id}" aria-label="Edit ${esc(p.name)}">Edit</button><button class="ib del" data-dp="${p.id}" aria-label="Delete ${esc(p.name)}">✕</button></li>`).join(''):`<li class="mute">${S.people.length?'No match':'No participants yet. Add names above.'}</li>`;
+  $('#sampleNote').style.display=S.sample?'block':'none';
+  const c=wonCount(),nx=nextSlot();
+  $('#prizeList').innerHTML=S.prizes.length?S.prizes.map((z,i)=>{const n=c[z.id]||0;
+    const tag=n>=z.qty?'<span class="tag t-done">Done</span>':nx&&nx.z.id===z.id?'<span class="tag t-next">Next</span>':'<span class="tag t-wait">Waiting</span>';
+    return `<li draggable="true" data-i="${i}"><span class="rank">${i+1}</span><span class="nm">${esc(z.name)}<small>${n} of ${z.qty} drawn</small></span>${tag}
+    <button class="ib" data-up="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="ib" data-dn="${i}" ${i<S.prizes.length-1?'':'disabled'} aria-label="Move down">↓</button>
+    <button class="ib" data-ez="${z.id}" aria-label="Edit ${esc(z.name)}">Edit</button><button class="ib del" data-dz="${z.id}" aria-label="Delete ${esc(z.name)}">✕</button></li>`}).join(''):'<li class="mute">No prizes yet. You can still draw names without prizes.</li>';
+  const W=[...S.winners].reverse();
+  $('#winList').innerHTML=W.length?W.map(w=>`<li class="${w.void?'void':''}"><span class="nm">${esc(w.name)}<small>${esc(w.prizeName||'Bonus draw')}${w.qty>1?` (${w.num} of ${w.qty})`:''} · ${fmtT(w.t)}${w.void?' · redrawn':''}</small></span>
+    ${w.void?`<button class="ib" data-rw="${w.id}">Restore</button>`:`<button class="ib del" data-vw="${w.id}">Void</button>`}</li>`).join(''):'<li class="mute">No winners yet. Spin the wheel!</li>';
+  const tot=S.prizes.reduce((s,z)=>s+(+z.qty||0),0),done=Object.entries(c).reduce((s,[id,n])=>{const z=S.prizes.find(x=>x.id===id);return s+(z?Math.min(n,z.qty):0)},0);
+  $('#nP').textContent=S.people.length;$('#nZ').textContent=tot;$('#nW').textContent=active().length;
+  $('#stats').innerHTML=`<span class="chip">${pool().length} on the wheel</span><span class="chip">${done} of ${tot} prizes drawn</span>`;
+}
+function render(){
+  renderLists();const nx=nextSlot();
+  $('#hubTop').textContent=nx?'Drawing for':'All prizes drawn';
+  $('#hubPrize').textContent=nx?nx.z.name+(nx.z.qty>1?` · ${nx.n}/${nx.z.qty}`:''):'Bonus draw';
+  $('#hTitle').textContent=S.title||'Raffle';
+  $('#removeT').checked=$('#sRemove').checked=S.remove;$('#sSound').checked=S.sound;$('#sConf').checked=S.confetti;$('#sDur').value=S.dur;
+  if(document.activeElement!==$('#sTitle'))$('#sTitle').value=S.title;
+  shareText();draw();
+}
+const commit=()=>{save();render()};
+
+function addNames(arr){const have=new Set(S.people.map(p=>p.name.toLowerCase()));let dup=0,add=0;
+  for(const raw of arr){const n=raw.trim().slice(0,80);if(!n)continue;if(have.has(n.toLowerCase()))dup++;S.people.push({id:uid(),name:n});have.add(n.toLowerCase());add++}
+  if(add)toast(`Added ${add}${dup?` · ${dup} duplicate name${dup>1?'s':''}, check if intended`:''}`);commit()}
+$('#addP').onsubmit=e=>{e.preventDefault();const v=$('#inP').value;if(v.trim()){addNames([v]);$('#inP').value='';$('#inP').focus()}};
+$('#bulkBtn').onclick=()=>{addNames($('#bulk').value.split(/[\n,]+/));$('#bulk').value=''};
+$('#q').oninput=renderLists;
+$('#addZ').onsubmit=e=>{e.preventDefault();const v=$('#inZ').value.trim().slice(0,80);if(!v)return;S.prizes.push({id:uid(),name:v,qty:Math.max(1,parseInt($('#inQ').value)||1)});$('#inZ').value='';$('#inQ').value=1;$('#inZ').focus();commit()};
+const move=(i,j)=>{if(j<0||j>=S.prizes.length)return;const[x]=S.prizes.splice(i,1);S.prizes.splice(j,0,x);commit()};
+
+let edit=null;
+function openEdit(kind,id){const it=(kind==='p'?S.people:S.prizes).find(x=>x.id===id);if(!it)return;edit={kind,it};
+  $('#edT').textContent=kind==='p'?'Edit participant':'Edit prize';$('#edN').value=it.name;$('#edQW').style.display=kind==='z'?'grid':'none';$('#edQ').value=it.qty||1;
+  $('#edM').classList.add('on');$('#edN').focus();$('#edN').select()}
+$('#edF').onsubmit=e=>{e.preventDefault();const n=$('#edN').value.trim().slice(0,80);if(!n||!edit)return;edit.it.name=n;
+  if(edit.kind==='z')edit.it.qty=Math.max(1,parseInt($('#edQ').value)||1);
+  for(const w of S.winners){if(edit.kind==='p'&&w.pid===edit.it.id)w.name=n;if(edit.kind==='z'&&w.prizeId===edit.it.id){w.prizeName=n;w.qty=edit.it.qty}}
+  $('#edM').classList.remove('on');commit()};
+$('#edX').onclick=()=>$('#edM').classList.remove('on');
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.t){document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+d.t));return}
+  if(d.ep)openEdit('p',d.ep);if(d.ez)openEdit('z',d.ez);
+  if(d.dp){S.people=S.people.filter(p=>p.id!==d.dp);commit()}
+  if(d.dz){S.prizes=S.prizes.filter(z=>z.id!==d.dz);commit()}
+  if(d.up)move(+d.up,+d.up-1);if(d.dn)move(+d.dn,+d.dn+1);
+  if(d.vw){const w=S.winners.find(x=>x.id===d.vw);if(w){w.void=true;w.exclude=false;commit();toast('Win voided. That prize is up again.')}}
+  if(d.rw){const w=S.winners.find(x=>x.id===d.rw);if(w){w.void=false;w.exclude=false;commit()}}
+});
+let dragI=null;const PLs=$('#prizeList');
+PLs.addEventListener('dragstart',e=>{const li=e.target.closest('li');dragI=+li.dataset.i;e.dataTransfer.effectAllowed='move'});
+PLs.addEventListener('dragover',e=>{e.preventDefault();PLs.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));e.target.closest('li')?.classList.add('over')});
+PLs.addEventListener('drop',e=>{e.preventDefault();const li=e.target.closest('li');if(li&&dragI!==null)move(dragI,+li.dataset.i);dragI=null});
+
+const setRemove=v=>{S.remove=v;commit()};
+$('#removeT').onchange=e=>setRemove(e.target.checked);$('#sRemove').onchange=e=>setRemove(e.target.checked);
+$('#sSound').onchange=e=>{S.sound=e.target.checked;save()};
+$('#sConf').onchange=e=>{S.confetti=e.target.checked;save()};
+$('#sDur').onchange=e=>{S.dur=+e.target.value;save()};
+$('#sTitle').oninput=e=>{S.title=e.target.value.slice(0,60);$('#hTitle').textContent=S.title||'Raffle';save()};
+const fullscreen=()=>{try{const r=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>toast('Full screen is not allowed here'))}catch(e){toast('Full screen is not allowed here')}};
+$('#fs').onclick=fullscreen;$('#dFs').onclick=fullscreen;
+function confirmBtn(id,label,fn){const b=$(id);b.onclick=()=>{if(b.dataset.arm){clearTimeout(b._t);delete b.dataset.arm;b.textContent=label;fn()}else{b.dataset.arm=1;b.textContent='Tap again to confirm';b._t=setTimeout(()=>{delete b.dataset.arm;b.textContent=label},3000)}}}
+confirmBtn('#resetDraw','Reset draw (keep lists)',()=>{S.winners=[];S.live={state:'idle'};commit();toast('Draw reset. Everyone is back on the wheel.')});
+confirmBtn('#clearP','Clear participants',()=>{S.people=[];S.sample=false;commit()});
+confirmBtn('#clearZ','Clear prizes',()=>{S.prizes=[];commit()});
+const copy=(txt,ok)=>navigator.clipboard.writeText(txt).then(()=>toast(ok),()=>toast('Copy was blocked. Select the text by hand.'));
+$('#copyW').onclick=()=>copy(active().map((w,i)=>`${i+1}. ${w.name} — ${w.prizeName||'Bonus draw'}`).join('\n')||'No winners yet','Winners list copied');
+$('#copyLink').onclick=()=>copy(location.href.split('#')[0]+'#display','Display link copied');
+$('#pushNow').onclick=()=>{save(true)};$('#pullNow').onclick=()=>pull(true);
+$('#loginF').onsubmit=async e=>{e.preventDefault();const pw=$('#pw').value;if(!pw)return;
+  try{const r=await post({action:'login',password:pw});
+    if(r&&r.ok){token=r.token;try{localStorage.setItem(TOKEN_KEY,token)}catch(e){}$('#pw').value='';toast('Signed in. Results are now shared.');await pull(false);save(true)}
+    else toast(r&&r.error==='locked'?'Too many tries. Wait 15 minutes.':'Wrong password')}
+  catch(e){toast('Could not reach the AbotVida Sheet')}};
+
+/* ======================= DISPLAY ======================= */
+let D=null,shownWin='',reelT=null,pollT=null,remoteOk=null;
+function useSnap(p){if(!p||!p.ok)return;if(D&&(p.updatedAt||0)<(D.updatedAt||0))return;D=p;renderDisplay()}
+function renderDisplay(){
+  if(!D){return}
+  $('#dTitle').textContent=D.title||'Raffle';
+  const lv=D.live||{state:'idle'};
+  const big=$('#dBig'),lbl=$('#dLbl'),pz=$('#dPz');
+  if(lv.state!=='spinning'){clearInterval(reelT);reelT=null}
+  if(lv.state==='winner'&&lv.winner){
+    lbl.textContent='Congratulations!';pz.textContent=lv.winner.prize?(lv.winner.prize+(lv.winner.qty>1?` (${lv.winner.num} of ${lv.winner.qty})`:'')):'Bonus draw';
+    if(shownWin!==lv.winner.id){shownWin=lv.winner.id;big.className='big win';big.textContent=lv.winner.name;void big.offsetWidth;if(!document.hidden)confetti()}
+  }else if(lv.state==='spinning'){
+    lbl.textContent='Drawing now…';pz.textContent=lv.prize?'for '+lv.prize:'Bonus draw';
+    if(!reelT){big.className='big reel';const R=lv.reel&&lv.reel.length?lv.reel:['…'];let i=0;const go=()=>{big.textContent=R[i++%R.length]};go();if(!reduce())reelT=setInterval(go,90)}
+  }else{
+    big.className='big';lbl.textContent=D.next?'Up next':'All prizes drawn';
+    big.textContent=D.next?D.next.name:'Thank you!';pz.textContent=D.next?(D.next.qty>1?`${D.next.num} of ${D.next.qty} · get ready!`:'Get ready!'):'Salamat sa lahat!';
+  }
+  const W=[...(D.winners||[])].reverse();
+  $('#dWins').innerHTML=W.length?W.map(w=>`<li><b>${esc(w.name)}</b><span>${esc(w.prize||'Bonus draw')}</span></li>`).join(''):'<li class="dempty">No winners yet</li>';
+  let nxDone=false;
+  $('#dPrizes').innerHTML=(D.prizes||[]).length?D.prizes.map(z=>{const done=z.drawn>=z.qty,isNext=!done&&!nxDone;if(isNext)nxDone=true;
+    return `<li class="${done?'done':isNext?'next':''}"><span>${esc(z.name)}</span><span>${z.drawn}/${z.qty}</span></li>`}).join(''):'<li class="dempty">No prizes listed</li>';
+}
+function setLive(ok){const l=$('#dLive');l.textContent=ok?'Live':'Live on this device';l.style.setProperty('--lc',ok?'#2ECC71':'#FFB21A')}
+async function poll(){
+  clearTimeout(pollT);
+  if(!document.hidden){try{const r=await fetch(PUB_URL+'?t='+Math.floor(Date.now()/2000),{cache:'no-store'});const p=await r.json();if(p&&p.ok&&!p.empty)useSnap(p);remoteOk=!!(p&&p.ok);}catch(e){remoteOk=false}setLive(remoteOk)}
+  pollT=setTimeout(poll,remoteOk===false?10000:3000);
+}
+addEventListener('storage',e=>{if(e.key===LIVE_KEY&&e.newValue)try{useSnap(JSON.parse(e.newValue))}catch(x){}});
+if(bc)bc.onmessage=e=>{try{useSnap(JSON.parse(e.data))}catch(x){}};
+
+/* ---------- views ---------- */
+function route(){
+  const disp=/^#(display|results)$/.test(location.hash);
+  $('#host').hidden=disp;$('#display').hidden=!disp;
+  document.title=disp?'AbotVida Raffle · Winners':'AbotVida Raffle';
+  if(disp){try{useSnap(JSON.parse(localStorage.getItem(LIVE_KEY)))}catch(e){}if(!D)useSnap(pubFrom(S));shownWin=D&&D.live&&D.live.winner?D.live.winner.id:'';renderDisplay();poll()}
+  else{clearTimeout(pollT);render()}
+}
+addEventListener('hashchange',route);
+addEventListener('resize',draw);
+document.addEventListener('visibilitychange',()=>{if(!$('#display').hidden&&!document.hidden)poll()});
+if(document.fonts)document.fonts.ready.then(draw);
+if(token){setSync('busy','Connecting…');pull(false)}else setSync('off','Not shared · sign in');
+route();
+}
+</script>
+</body>
+</html>

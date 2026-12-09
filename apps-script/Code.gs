@@ -12,7 +12,7 @@
  * there so the sheet is easy to read. Make changes in the owner dashboard, not here.
  */
 
-const VERSION = 2;   // Dec 9, 2026: balance second check, receipts, Suki, fully paid count, ₱500 penalty
+const VERSION = 3;   // Dec 9, 2026 (v3): raffle wheel shared results. v2: balance second check, receipts, Suki, fully paid count, ₱500 penalty
 const COLLECTIONS = ['products', 'quotes', 'accounts', 'reviews', 'notes', 'cards', 'banners', 'gallery'];
 const DURATIONS = [1, 2, 3, 6, 9, 12, 18, 24];
 const TOKEN_DAYS = 30;              // how long the owner stays signed in on a device
@@ -52,6 +52,7 @@ function doGet(e) {
   try {
     if (action === 'catalog') return json(catalog());
     if (action === 'ping') return json({ ok: true, version: VERSION });
+    if (action === 'raffle') return json(raffleGet());
     return json({ ok: false, error: 'unknown' });
   } catch (err) { return json({ ok: false, error: 'server', detail: String(err && err.message || err) }); }
 }
@@ -73,6 +74,8 @@ function doPost(e) {
       case 'changePassword': requireOwner(body); return json(changePassword(body));
       case 'uploadImage': requireOwner(body); return json(uploadImage(body));
       case 'sendCustomerEmail': requireOwner(body); return json(sendCustomerEmail(body));
+      case 'raffleLoad': requireOwner(body); return json({ ok: true, state: raffleRead() });
+      case 'raffleSave': requireOwner(body); return json(raffleSave(body));
       default: return json({ ok: false, error: 'unknown' });
     }
   } catch (err) {
@@ -86,6 +89,63 @@ function fail(code) { const e = new Error(code); e.code = code; throw e; }
 function round2(n) { return Math.round((+n || 0) * 100) / 100; }
 function clip(s, n) { return String(s == null ? '' : s).trim().slice(0, n); }
 function withLock(fn) { const l = LockService.getScriptLock(); l.waitLock(25000); try { return fn(); } finally { l.releaseLock(); } }
+
+/* ============================== Raffle (site/raffle.html) ==============================
+ * The owner's raffle (participants, prizes, winners) is kept in the hidden "Raffle data" tab.
+ * "Raffle" is a readable list of winners. The public winner display only ever gets rafflePublic():
+ * title, prize list, winners and the current spin. Participant names appear only while the wheel spins.
+ */
+const RAFFLE_TAB = 'Raffle', RAFFLE_DATA_TAB = 'Raffle data', RAFFLE_CHUNK = 40000;
+function raffleRead() {
+  const sh = ss().getSheetByName(RAFFLE_DATA_TAB);
+  if (!sh || sh.getLastRow() < 1) return null;
+  const txt = sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => String(r[0]).slice(1)).join('');   // each cell starts with "x" so the sheet never reads it as a formula
+  try { return JSON.parse(txt); } catch (e) { return null; }
+}
+function raffleSave(b) {
+  const st = b.state;
+  if (!st || typeof st !== 'object' || !Array.isArray(st.people) || !Array.isArray(st.prizes) || !Array.isArray(st.winners)) fail('badRequest');
+  const txt = JSON.stringify(st);
+  if (txt.length > 1500000) fail('tooBig');
+  return withLock(() => {
+    const sh = sheetFor(RAFFLE_DATA_TAB), rows = [];
+    for (let i = 0; i < txt.length; i += RAFFLE_CHUNK) rows.push(['x' + txt.slice(i, i + RAFFLE_CHUNK)]);
+    sh.clearContents();
+    sh.getRange(1, 1, rows.length, 1).setValues(rows);
+    if (!sh.isSheetHidden()) sh.hideSheet();
+    const W = st.winners.filter(w => w && !w.void);
+    const wt = sheetFor(RAFFLE_TAB);
+    wt.clearContents();
+    const out = [['#', 'Winner', 'Prize', 'Drawn at']].concat(W.map((w, i) => [i + 1, clip(w.name, 80), clip(w.prizeName || 'Bonus draw', 80) + (w.qty > 1 ? ' (' + w.num + ' of ' + w.qty + ')' : ''), w.t ? new Date(+w.t) : '']));
+    wt.getRange(1, 1, out.length, 4).setValues(out); wt.setFrozenRows(1);
+    const pub = rafflePublic(st);
+    try { CacheService.getScriptCache().put('rafflePub', JSON.stringify(pub), 21600); } catch (e) {}
+    return { ok: true, savedAt: Date.now() };
+  });
+}
+function raffleGet() {
+  const c = CacheService.getScriptCache(), hit = c.get('rafflePub');
+  if (hit) return JSON.parse(hit);
+  const st = raffleRead(), pub = st ? rafflePublic(st) : { ok: true, empty: true };
+  try { c.put('rafflePub', JSON.stringify(pub), 21600); } catch (e) {}
+  return pub;
+}
+// Same shape as pubFrom() in raffle.html.
+function rafflePublic(st) {
+  const ws = st.winners || [], c = {};
+  ws.forEach(w => { if (!w.void && w.prizeId) c[w.prizeId] = (c[w.prizeId] || 0) + 1; });
+  let next = null;
+  for (const z of st.prizes || []) { const n = c[z.id] || 0; if (n < (+z.qty || 0)) { next = { name: clip(z.name, 80), num: n + 1, qty: +z.qty }; break; } }
+  const lv = st.live || {}, lw = lv.winnerId ? ws.filter(w => w.id === lv.winnerId && !w.void)[0] : null;
+  const state = lv.state === 'spinning' ? 'spinning' : (lv.state === 'winner' && lw ? 'winner' : 'idle');
+  return {
+    ok: true, title: clip(st.title, 60), updatedAt: +st.updatedAt || 0, next: next,
+    prizes: (st.prizes || []).map(z => ({ name: clip(z.name, 80), qty: +z.qty || 0, drawn: Math.min(c[z.id] || 0, +z.qty || 0) })),
+    winners: ws.filter(w => !w.void).map(w => ({ id: clip(w.id, 20), name: clip(w.name, 80), prize: clip(w.prizeName || '', 80), num: +w.num || 0, qty: +w.qty || 0, t: +w.t || 0 })),
+    live: { state: state, at: +lv.at || 0, prize: clip(lv.prize, 80), reel: state === 'spinning' ? (lv.reel || []).slice(0, 40).map(n => clip(n, 80)) : [],
+      winner: state === 'winner' ? { id: clip(lw.id, 20), name: clip(lw.name, 80), prize: clip(lw.prizeName || '', 80), num: +lw.num || 0, qty: +lw.qty || 0 } : null }
+  };
+}
 
 /* ============================== Storage ============================== */
 function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
