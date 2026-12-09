@@ -90,6 +90,7 @@ main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp
 <style>
 .panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 6px 20px rgba(20,35,75,.08)}
 .tabs{display:flex;overflow-x:auto;border-bottom:1.5px solid var(--line)}
+.gate{display:none;gap:8px;padding:16px 18px;background:light-dark(#FFF1E4,#2A2340);border-bottom:1.5px solid var(--line)}.gate span{font-size:14px}
 .tabs button{flex:1 0 auto;background:none;border-radius:0;border-bottom:4px solid transparent;margin-bottom:-1.5px;color:var(--mute);font-size:15px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:#F7801E}
 .tabs .n{font-size:12px;background:var(--soft);border-radius:999px;padding:1px 8px;margin-left:6px}
@@ -121,6 +122,11 @@ textarea{min-height:110px;margin:8px 0;resize:vertical}
 code{overflow-wrap:anywhere;font-size:13px;background:var(--soft);padding:2px 6px;border-radius:6px}
 </style>
 <section class="panel" aria-label="Raffle setup">
+  <form class="gate" id="gate">
+    <b>Sign in to load your AbotVida raffle</b>
+    <span class="mute">Until you sign in, this device shows its own practice copy. Signing in loads the participants and prizes saved in the Sheet and keeps every device in step.</span>
+    <div class="row"><input id="pw2" type="password" placeholder="Owner password" autocomplete="current-password"><button class="add">Sign in</button></div>
+  </form>
   <div class="tabs" role="tablist">
     <button role="tab" data-t="people" aria-selected="true">Participants<span class="n" id="nP"></span></button>
     <button role="tab" data-t="prizes" aria-selected="false">Prizes<span class="n" id="nZ"></span></button>
@@ -291,46 +297,68 @@ function pubFrom(st){
     live:{state:lv.state==='winner'&&!lw?'idle':lv.state,at:lv.at||0,prize:lv.prize||'',reel:lv.state==='spinning'?(lv.reel||[]):[],winner:lw?{id:lw.id,name:lw.name,prize:lw.prizeName||'',num:lw.num||0,qty:lw.qty||0}:null}};
 }
 
-/* ---------- saving & sharing ---------- */
-let pushT=null,pushing=false,pushAgain=false,syncState='';
+/* ---------- saving & sharing ----------
+   The Google Sheet is the main copy. remoteAt = the Sheet version this device last loaded or saved.
+   A device with changes the Sheet hasn't seen saves them; if another device saved first, the Sheet's copy wins. */
+const SYNC_KEY='abotvida-raffle-sync';
+let pushT=null,pushing=false,pushAgain=false,syncState='',remoteAt=0;
+try{remoteAt=+localStorage.getItem(SYNC_KEY)||0}catch(e){}
+const setRemoteAt=t=>{remoteAt=t||0;try{localStorage.setItem(SYNC_KEY,String(remoteAt))}catch(e){}};
+const dirty=()=>(S.updatedAt||0)>remoteAt;
 function setSync(s,txt){syncState=s;const c=$('#syncChip');c.textContent=txt;c.style.setProperty('--sc',{ok:'#1E8A5A',busy:'#FFB21A',err:'#C0392B',off:'#A8B1CB'}[s]);shareText()}
-function save(now){
-  S.updatedAt=Date.now();
+function local(){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   const p=JSON.stringify(pubFrom(S));
   try{localStorage.setItem(LIVE_KEY,p)}catch(e){}
   try{bc&&bc.postMessage(p)}catch(e){}
+}
+function save(now){
+  S.updatedAt=Math.max(Date.now(),remoteAt+1);local();
   if(!token)return;
-  clearTimeout(pushT);pushT=setTimeout(push,now?0:1500);
+  clearTimeout(pushT);pushT=setTimeout(push,now?0:1200);
 }
 async function post(body){const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(body)});if(!r.ok)throw new Error('net');return r.json()}
+async function sheetAt(){try{const r=await fetch(PUB_URL+'?t='+Date.now(),{cache:'no-store'});const p=await r.json();return p&&p.ok?(+p.updatedAt||0):-1}catch(e){return -1}}
+function adopt(st){S=Object.assign({},DEF,st);if(S.live&&S.live.state==='spinning')S.live={state:'idle'};setRemoteAt(S.updatedAt);local();if(!spinning&&!$('#winM').classList.contains('on'))render()}
 async function push(){
-  if(!token)return;
+  if(!token||!dirty())return;
   if(pushing){pushAgain=true;return}
   pushing=true;setSync('busy','Saving…');
-  try{const r=await post({action:'raffleSave',token,state:S});
-    if(r&&r.ok)setSync('ok','Shared · saved '+fmtT(Date.now()));
+  try{
+    const at=await sheetAt();
+    if(at>remoteAt&&!spinning){await pull(false);pushing=false;return}   // another device saved first: load theirs
+    const sent=S.updatedAt,r=await post({action:'raffleSave',token,state:S});
+    if(r&&r.ok){setRemoteAt(Math.max(remoteAt,sent));setSync('ok','Shared · saved '+fmtT(Date.now()))}
     else if(r&&r.error==='auth')signedOut();
     else if(r&&r.error==='unknown')setSync('err','Sheet needs the new Code.gs');
-    else setSync('err','Not saved · will retry');
-    if(r&&!r.ok&&r.error!=='auth')setTimeout(push,8000);
+    else{setSync('err','Not saved · will retry');setTimeout(push,8000)}
   }catch(e){setSync('err','Offline · will retry');setTimeout(push,8000)}
   pushing=false;if(pushAgain){pushAgain=false;push()}
 }
 function signedOut(){token='';try{localStorage.removeItem(TOKEN_KEY)}catch(e){}setSync('off','Not shared · sign in');}
 async function pull(manual){
   if(!token){if(manual)toast('Sign in first');return}
+  if(manual)setSync('busy','Loading…');
   try{const r=await post({action:'raffleLoad',token});
-    if(r&&r.ok&&r.state&&r.state.people){
-      if(!manual&&(S.updatedAt||0)>(r.state.updatedAt||0)){save(true)}else if(manual||(r.state.updatedAt||0)>(S.updatedAt||0)){S=Object.assign({},DEF,r.state);S.live={state:'idle'};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render();toast('Loaded the shared raffle from the Sheet')}
+    if(r&&r.ok&&r.state&&Array.isArray(r.state.people)){
+      const at=+r.state.updatedAt||0;
+      if(manual||at>remoteAt||!dirty()){const changed=at!==remoteAt||manual;adopt(r.state);if(changed)toast('Loaded the AbotVida raffle from the Sheet')}
+      else{setSync('ok','Shared');save(true);return}          // this device has newer changes than the Sheet
       setSync('ok','Shared · up to date');
-    }else if(r&&r.ok){setSync('ok','Shared · ready');if(manual)toast('Nothing saved in the Sheet yet')}
+    }else if(r&&r.ok){setSync('ok','Shared · ready');if(manual)toast('Nothing saved in the Sheet yet');if(dirty())save(true)}
     else if(r&&r.error==='auth')signedOut();
     else if(r&&r.error==='unknown')setSync('err','Sheet needs the new Code.gs');
+    else setSync('err','Could not load');
   }catch(e){setSync('err','Offline · saved on this device')}
 }
+/* Another host device (laptop + phone) stays in step: check the Sheet's version every 10 s. */
+setInterval(async()=>{
+  if(!token||document.hidden||$('#host').hidden||spinning||pushing||$('#winM').classList.contains('on')||$('#edM').classList.contains('on'))return;
+  const at=await sheetAt();if(at>remoteAt&&!dirty())pull(false);
+},10000);
 function shareText(){
   const t=$('#shareTxt');if(!t)return;
+  $('#gate').style.display=token?'none':'grid';
   $('#loginF').style.display=token?'none':'flex';
   $('#pushNow').style.display=$('#pullNow').style.display=token?'':'none';
   t.textContent=token?'Signed in as owner. Every change is saved to the AbotVida Sheet, and anyone with the display link sees winners live, on any device.'
@@ -493,11 +521,14 @@ const copy=(txt,ok)=>navigator.clipboard.writeText(txt).then(()=>toast(ok),()=>t
 $('#copyW').onclick=()=>copy(active().map((w,i)=>`${i+1}. ${w.name} — ${w.prizeName||'Bonus draw'}`).join('\n')||'No winners yet','Winners list copied');
 $('#copyLink').onclick=()=>copy(location.href.split('#')[0]+'#display','Display link copied');
 $('#pushNow').onclick=()=>{save(true)};$('#pullNow').onclick=()=>pull(true);
-$('#loginF').onsubmit=async e=>{e.preventDefault();const pw=$('#pw').value;if(!pw)return;
+async function signIn(inp){const pw=inp.value;if(!pw)return;
   try{const r=await post({action:'login',password:pw});
-    if(r&&r.ok){token=r.token;try{localStorage.setItem(TOKEN_KEY,token)}catch(e){}$('#pw').value='';toast('Signed in. Results are now shared.');await pull(false);save(true)}
-    else toast(r&&r.error==='locked'?'Too many tries. Wait 15 minutes.':'Wrong password')}
-  catch(e){toast('Could not reach the AbotVida Sheet')}};
+    if(r&&r.ok){token=r.token;try{localStorage.setItem(TOKEN_KEY,token)}catch(e){}inp.value='';setRemoteAt(0);toast('Signed in');await pull(false)}
+    else toast(r&&r.error==='locked'?'Too many tries. Wait 15 minutes.':r&&r.error==='noPassword'?'Set the owner password in the Sheet first':'Wrong password')}
+  catch(e){toast('Could not reach the AbotVida Sheet')}}
+$('#loginF').onsubmit=e=>{e.preventDefault();signIn($('#pw'))};
+$('#gate').onsubmit=e=>{e.preventDefault();signIn($('#pw2'))};
+$('#syncChip').onclick=()=>{if(!token){$('#pw2').focus()}};
 
 /* ======================= DISPLAY ======================= */
 let D=null,shownWin='',reelT=null,pollT=null,remoteOk=null;
@@ -545,7 +576,7 @@ addEventListener('hashchange',route);
 addEventListener('resize',draw);
 document.addEventListener('visibilitychange',()=>{if(!$('#display').hidden&&!document.hidden)poll()});
 if(document.fonts)document.fonts.ready.then(draw);
-if(token){setSync('busy','Connecting…');pull(false)}else setSync('off','Not shared · sign in');
+if(token){setSync('busy','Loading from Sheet…');pull(false)}else setSync('off','Not shared · sign in');
 route();
 }
 </script>
