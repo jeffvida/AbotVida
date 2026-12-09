@@ -48,7 +48,7 @@
 - **Project files:** abotvida-site/index.html, abotvida-site/apps-script/Code.gs and SETUP.md, abotvida-site/abotvida-logo.svg.
 - The old Cloudflare project "sparkling-fire-ae80" can be deleted.
 
-## Dec 9, 2026: trust, Suki and owner tools (branch `preview/trust-loyalty`, waiting for "push it live")
+## Dec 9, 2026: trust, Suki and owner tools (live since Dec 9; Code.gs v2 to paste)
 - **Late payment penalty is ₱500.** The old placeholder text is replaced automatically (site, Code.gs reminders and the dashboard on next load).
 - **Check my balance** now asks for the mobile number **plus** the reference number (MQ-…) or first name. A wrong second check gets the same "not found" answer. Shows **Payments received** with receipt numbers, a **Pay safely** note, and a **★ Suki** thank-you for customers with a fully paid account.
 - **Pay safely / anti-scam:** Settings → Shown to customers → **Official payment accounts** (one per line, partial numbers). Shown on Check my balance, receipts, the agreement terms and a new FAQ "How do I know I'm paying the real AbotVida?" (`{paySafe}` placeholder; added once to the saved FAQ). Blank: customers are told to pay only to the account given in the Facebook Page chat.
