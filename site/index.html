@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#14234B">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22205 -170 985 985%22%3E%3Cdefs%3E%3ClinearGradient id=%22av-orange%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22#FFB21A%22/%3E%3Cstop offset=%220.48%22 stop-color=%22#FF7900%22/%3E%3Cstop offset=%221%22 stop-color=%22#F4510B%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform=%22translate(0 5)%22%3E %3Cpath fill=%22#103568%22 d=%22M220 515 L425 150 C466 78 530 45 600 45 C671 45 735 80 775 150 L900 365 L842 470 L735 285 C704 232 659 205 600 205 C541 205 496 232 465 285 L335 515 Z%22/%3E %3Cpath fill=%22url(#av-orange)%22 d=%22M220 515 C300 425 383 365 475 330 C559 297 655 298 733 337 C788 365 824 411 862 456 L1010 185 L1125 185 L929 525 C906 565 870 590 827 590 C780 590 746 565 715 528 L660 462 C614 406 548 393 485 415 C405 443 349 493 300 515 Z%22/%3E %3Cg transform=%22rotate(-16 615 275)%22%3E %3Crect x=%22495%22 y=%22220%22 width=%22255%22 height=%22145%22 rx=%2222%22 fill=%22#103568%22 stroke=%22#FFFFFF%22 stroke-width=%2213%22/%3E %3Crect x=%22526%22 y=%22260%22 width=%2254%22 height=%2248%22 rx=%228%22 fill=%22#FFB21A%22/%3E %3Cpath d=%22M544 260 V308 M562 260 V308 M526 284 H580%22 stroke=%22#F28A00%22 stroke-width=%225%22 fill=%22none%22/%3E %3Cpath d=%22M614 270 H706 M614 300 H690%22 stroke=%22#FFFFFF%22 stroke-width=%2212%22 stroke-linecap=%22round%22 fill=%22none%22/%3E %3C/g%3E %3Cg fill=%22#FF7900%22 stroke=%22#FF7900%22 stroke-linecap=%22round%22 stroke-width=%2222%22%3E %3Cpath d=%22M1062 112 L1080 72%22/%3E%3Cpath d=%22M1105 135 L1140 104%22/%3E%3Cpath d=%22M1128 176 L1170 160%22/%3E %3C/g%3E %3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AbotVida">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AbotVida">
 <meta property="og:title" content="AbotVida · Mas abot, mas saya.">
@@ -431,6 +434,17 @@ body.is-shop .step p{font-size:15px}
 .baltotal span:first-child{font-size:12px;color:var(--muted)}
 .baltotal b{font-family:var(--f-display);font-size:26px}
 .balreq{display:grid;gap:6px;margin-top:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}
+.paysafe{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--info-soft);font-size:13.5px;line-height:1.5}
+.paysafe>svg{width:20px;height:20px;flex:none;color:var(--info);margin-top:1px}
+.paysafe b{display:block;color:var(--info)}
+.paysafe span{display:block}
+.paysafe ul{margin:4px 0 6px 18px;padding:0;font-weight:600}
+.suki-note{display:grid;gap:2px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--ok-soft);font-size:14px}
+.suki-note b{color:var(--ok)}
+.nextsteps{max-width:420px;margin:14px auto 0;text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.nextsteps summary{cursor:pointer;font-weight:600;font-size:14px}
+.nextsteps ol{margin:8px 0 2px 18px;padding:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.nextsteps li{margin-bottom:4px}
 .bal-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .bal-top b{display:block}
 .bal-amt{display:flex;flex-direction:column;margin:12px 0 8px}
@@ -887,6 +901,20 @@ function acctStatus(a){
   return 'Active';
 }
 const nextDue = a => a.schedule.find(i=>instStatus(i)!=='Paid');
+// Suki = a customer who has fully paid at least one purchase. They can get a discount on the next service charge (Settings).
+const sukiOff = () => Math.max(0, Math.round(+S.settings.sukiOff||0));
+const paidOffCount = key => S.accounts.filter(a=>!a.cancelled && ckey(a.customer.contact)===key && acctStatus(a)==='Fully Paid').length;
+const isSuki = contact => paidOffCount(ckey(contact)) > 0;
+const SUKI_PILL = '<span class="pill ok plain" title="Has fully paid a purchase before">★ Suki</span>';
+// When the last payment is recorded: date it and mark the request Completed (no need to press Mark completed).
+function markPaidOff(a){
+  if (a.cancelled || a.paidOffAt || acctStatus(a)!=='Fully Paid') return false;
+  a.paidOffAt = a.schedule.map(i=>i.paidDate||'').sort().at(-1) || today();
+  const q = S.quotes.find(x=>x.id===a.quoteId); if (q && q.status==='Approved') q.status = 'Completed';
+  return true;
+}
+// Short receipt number for each payment, e.g. R-261209-K4F
+const rcptNo = d => 'R-' + String(d||today()).replace(/-/g,'').slice(2) + '-' + Math.random().toString(36).slice(2,5).toUpperCase();
 
 const PILL = {'Pending Review':'warn','Approved':'ok','Declined':'bad','Completed':'info','Active':'info','Fully Paid':'ok','Overdue':'bad','Cancelled':'','Upcoming':'','Due':'warn','Paid':'ok','Available':'ok','Limited stock':'warn','Out of stock':'bad'};
 const pill = s => `<span class="pill ${PILL[s]||''}">${esc(s)}</span>`;
@@ -963,8 +991,9 @@ function seed(){
   };
 }
 
+const PENALTY_OLD = 'A penalty is added for every late payment. Please pay on or before your due date.';
 const PENALTY_DEFAULTS = {
-  penaltyEn:'A penalty is added for every late payment. Please pay on or before your due date.',
+  penaltyEn:'A ₱500 penalty is added for every late payment. Please pay on or before your due date.',
   penaltyTl:'May dagdag na multa sa bawat late na bayad. Magbayad sa o bago ang due date mo.',
 };
 const DEFAULT_BANNERS = [
@@ -1040,6 +1069,17 @@ function msgrSendHref(text){
   try{ const x = new URL(u); if (/(^|\.)m\.me$/i.test(x.hostname) && x.pathname.replace(/\//g,'')==='') return ''; x.searchParams.delete('text'); const q = x.searchParams.toString(); return x.origin + x.pathname + '?' + (q ? q + '&' : '') + 'text=' + encodeURIComponent(text); }catch(e){ return u; }
 }
 // Done screen after a request: one big button that opens the customer's own Messenger with the request typed in.
+function nextStepsHTML(custom){
+  const hrs = shopInfo().hours;
+  const steps = [
+    custom ? 'We check the item and send you the price, service charge and monthly amount on Messenger.' : `We review your request${hrs?` (${hrs})`:''} and reply on Messenger.`,
+    'Once approved, we check your valid ID and ATM card.',
+    'You pay the service charge, then we buy your brand new item.',
+    'Delivery or meet-up, and you sign the installment agreement.',
+    'Pay monthly on your due date. We remind you before it.',
+  ];
+  return `<details class="nextsteps"><summary>What happens next</summary><ol>${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`;
+}
 function doneMsgrHTML(qq, text){
   const href = msgrSendHref(text), tapped = !!M.msgrTapped;
   const box = `<details class="msgr-preview"${href?'':' open'}><summary>${t('willSend')}</summary><div class="copybox" id="msgr-text">${esc(text)}</div></details>`;
@@ -1160,7 +1200,8 @@ ui.theme = (()=>{ try{ return localStorage.getItem('mara-theme')==='dark' ? 'dar
 document.documentElement.setAttribute('data-shop-theme', ui.theme);
 const t = k => LANG[ui.lang][k];
 
-const penaltyText = () => S.settings.penaltyEn || '';
+// The old placeholder text (no amount) is shown as the ₱500 penalty until the owner's Settings are saved with it.
+const penaltyText = () => { const v = S.settings.penaltyEn || ''; return v.trim()===PENALTY_OLD ? PENALTY_DEFAULTS.penaltyEn : v; };
 const isLarge = p => p.size ? p.size==='large' : ['TVs','Appliances','Furniture'].includes(p.category);
 const GTK_ICONS = {
   shield:['Warranty','<path d="M10 2l6 2.5v5c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8v-5z"/><path d="M7.2 10l2 2 3.6-3.8"/>'],
@@ -1208,8 +1249,12 @@ function trustHTML(){
     [ic('<path d="M2 7h12v9H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/>'), t('trust3')],
     [ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'), t('trust4')],
   ];
+  // Real count of fully paid accounts, shown once there are at least 3 (never estimated).
+  const done = API_URL ? +S.paidOff||0 : S.accounts.filter(a=>!a.cancelled && acctStatus(a)==='Fully Paid').length;
+  if (done >= 3) items.push([ic('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'), `${done} accounts fully paid`]);
   return `<section class="trust home-only" aria-label="${t('trustLbl')}"><div class="wrap"><ul>${items.map(([i,x])=>`<li>${i}<span>${x}</span></li>`).join('')}</ul></div></section>`;
 }
+const SAFE_FAQ = {q:'How do I know I\'m paying the real AbotVida?', a:'{paySafe}'};
 const DEFAULT_FAQ = [
   {q:'What do I need to request an item?', a:"Just your name and mobile number. Once your request is approved, we'll ask for a valid ID and your ATM card."},
   {q:'How does the payment work?', a:'You pay a one-time service charge before we buy your item. It is not deducted from the item price. The item price is then split into monthly payments, rounded to whole pesos, with a slightly smaller last month. Total payment = service charge + item price.'},
@@ -1218,13 +1263,28 @@ const DEFAULT_FAQ = [
   {q:'Do you deliver?', a:'Small items have free delivery or meet-up. For large items, the delivery charge is already included in the price. {deliveryAreas}'},
   {q:'Are the items brand new?', a:'Yes. All items are brand new and come with store warranty.'},
   {q:"Can I request an item that isn't listed?", a:'Yes. Tap "Request any item" and send us the item name or a link. We\'ll send you the price, service charge and monthly amount.'},
+  SAFE_FAQ,
 ];
+// Official payment accounts (Settings) and the anti-scam reminder shown to customers.
+const payAccounts = () => String(S.settings.payAccounts||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+function paySafeText(){
+  const acc = payAccounts(), fb = shopInfo().fbPage;
+  return (acc.length ? `Pay only to our official accounts: ${acc.join('; ').replace(/[.\s]+$/,'')}.` : `Pay only to the account we give you in our official Facebook Page chat${fb?' ('+fb.replace(/^https?:\/\/(www\.)?/,'')+')':''}.`)
+    + ' We will never ask for your OTP, PIN or password, and we never ask you to pay a different person. Not sure? Message our Facebook Page before you pay.';
+}
+function paySafeHTML(){
+  const acc = payAccounts(), fb = shopInfo().fbPage;
+  return `<div class="paysafe" role="note">${I.shield}<div><b>Pay safely</b>
+    ${acc.length?`<span>Pay only to our official accounts:</span><ul>${acc.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<span>Pay only to the account we give you in our official Facebook Page chat${fb?` (<a href="${esc(linkify(fb))}" target="_blank" rel="noopener">${esc(fb.replace(/^https?:\/\/(www\.)?/,''))}</a>)`:''}.</span>`}
+    <span>We will never ask for your OTP, PIN or password, or ask you to pay a different person. Not sure? Message us before you pay.</span></div></div>`;
+}
 const reqTerms = () => (Array.isArray(S.settings.reqTerms) && S.settings.reqTerms.length ? S.settings.reqTerms : DURATIONS).filter(d=>DURATIONS.includes(d)).sort((a,b)=>a-b);
 const faqList = () => Array.isArray(S.settings.faq) ? S.settings.faq : DEFAULT_FAQ;
 function faqFill(a){
   const si = shopInfo();
   return String(a||'')
     .split('{penalty}').join(penaltyText() || "Please message us before your due date if you can't pay on time.")
+    .split('{paySafe}').join(paySafeText())
     .split('{deliveryAreas}').join(si.deliveryAreas ? 'We deliver to: ' + si.deliveryAreas + '.' : 'Message us to check if we deliver to your area.');
 }
 function faqHTML(){
@@ -1489,6 +1549,7 @@ function offerHTML(){
       <div class="sheet-actions"><button type="button" class="btn" data-act="offer-back">${t('back')}</button><button type="submit" class="btn primary grow">${t('submit')}</button></div>
     </form></div>`;
 
+  if (M.step==='sample') return sampleAgreementHTML();
   if (M.step==='done'){
     const qq = M.quoteRec || S.quotes.find(x=>x.id===M.quoteId);
     return `${head}<div class="m-body"><div class="done">
@@ -1497,7 +1558,8 @@ function offerHTML(){
       <p class="muted" style="margin-top:6px">${t('pending')}</p>
       <div class="ref num">${esc(qq.id)}</div>
       ${doneMsgrHTML(qq, t('copyText')(qq, t('months')(qq.months)))}
-      <p class="small muted" style="margin-top:10px">Once approved, <button class="linkbtn small" data-act="balance-open">check your balance</button> anytime with your mobile number.</p>
+      ${nextStepsHTML(false)}
+      <p class="small muted" style="margin-top:10px">Once approved, <button class="linkbtn small" data-act="balance-open">check your balance</button> anytime with your mobile number and this reference number.</p>
     </div></div>`;
   }
 
@@ -1507,8 +1569,20 @@ function offerHTML(){
       ${p.durations.map(d=>{ const pl=plan(p.price,d); return `<button class="mo" role="radio" aria-checked="${d===M.months}" data-act="months" data-m="${d}"><b>${t('moShort')(d)}</b><span class="num">${d===1?peso(pl.monthly):peso(pl.monthly)+t('perMo')}</span></button>`; }).join('')}
     </div>
     <div id="sh-sum" aria-live="polite">${sheetSummary(p, M.months)}</div>
+    <p class="small" style="margin-top:10px"><button class="linkbtn small" data-act="sample-ag">See a sample agreement for this term</button></p>
     <div class="sheet-actions"><button class="btn primary grow" data-act="offer-form">${t('continue')}</button></div>
   </div>`;
+}
+
+// What the customer will sign, filled in with this item and term. Nothing is saved.
+function sampleAgreementHTML(){
+  const p = S.products.find(x=>x.id===M.pid); if (!p) return '';
+  const o = quoteFor(p, M.months), start = today(), first = addMonths(start, 1);
+  const a = { quoteId:'SAMPLE', productName:fullName(p), price:p.price, dp:o.dp, months:o.months, dueDay:parse(first).getDate(), startDate:start, firstDue:first, dpPaid:false,
+    schedule: buildSchedule(p.price, o.months, first), customer:{ name:'Your name', contact:'Your mobile number' } };
+  return `<div class="m-head no-print"><div><p class="eyebrow">Sample only</p><h2 style="font-size:22px;margin-top:4px">Installment agreement</h2><p class="small muted" style="margin-top:4px">This is what you sign when you receive the item. Dates and names are filled in once approved.</p></div><button class="xbtn" data-act="close" aria-label="${t('close')}">${I.x}</button></div>
+  <div class="m-body">${agreementDoc(a)}
+    <div class="no-print" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px"><button class="btn" data-act="sample-ag-back">Back</button><button class="btn primary" data-act="sample-ag-req">Request this</button></div></div>`;
 }
 
 /* ---------- Customer photos + reviews (shop side) ---------- */
@@ -1565,7 +1639,8 @@ function customHTML(){
       <p class="muted" style="margin-top:6px">${t('reqAfter')}</p>
       <div class="ref num">${esc(qq.id)}</div>
       ${doneMsgrHTML(qq, t('reqCopy')(qq, qq.months?t('months')(qq.months):t('notSure')))}
-      <p class="small muted" style="margin-top:10px">Once approved, <button class="linkbtn small" data-act="balance-open">check your balance</button> anytime with your mobile number.</p></div></div>`;
+      ${nextStepsHTML(true)}
+      <p class="small muted" style="margin-top:10px">Once approved, <button class="linkbtn small" data-act="balance-open">check your balance</button> anytime with your mobile number and this reference number.</p></div></div>`;
   }
   return `${head}<div class="m-body"><form class="form" data-form="custom" novalidate>
     <p class="muted">${t('reqSub')}</p>
@@ -1622,14 +1697,20 @@ function submitQuote(form){
 /* ---------- Check my balance (customer) ---------- */
 // The customer enters their mobile number. On the live shop the Google Sheet finds every account on that number
 // that still has payments left and sends back only those payment details. In the preview it uses the sample data.
-const BAL_ERR = { errBalReq:'Enter the mobile number you used when you requested, for example 0917 123 4567.', errBalNone:'We couldn\'t find any accounts with that mobile number. Check the number and try again, or message us.', errBusy:'Too many checks right now. Please try again in an hour, or message us.', errNet:'We couldn\'t connect. Check your internet and try again.' };
+const BAL_ERR = { errBalReq:'Enter the mobile number you used when you requested, for example 0917 123 4567.', errBalCheck:'Also enter your reference number (it starts with MQ-) or the first name you used.', errBalNone:'We couldn\'t find an account with that mobile number and name or reference number. Check them and try again, or message us.', errBusy:'Too many checks right now. Please try again in an hour, or message us.', errNet:'We couldn\'t connect. Check your internet and try again.' };
 const last10 = v => String(v||'').replace(/\D/g,'').slice(-10);
-function localBalance(phone){
+// Second check: the request reference number (MQ-…) or the first name, so a mobile number alone shows nothing.
+const balCheckOk = (check, names, refs) => { const c = String(check||'').trim().toLowerCase(); if (!c) return false;
+  const ref = c.replace(/\s+/g,''); if (refs.some(r=>String(r||'').toLowerCase()===ref || String(r||'').toLowerCase()==='mq-'+ref)) return true;
+  const w = c.split(/\s+/)[0]; return w.length>=2 && names.some(n=>String(n||'').trim().toLowerCase().split(/\s+/)[0]===w); };
+function localBalance(phone, check){
   const mine = x => last10(x)===phone;
   const quotes = S.quotes.filter(q=>mine(q.contact)), accts = S.accounts.filter(a=>mine(a.customer.contact) && !a.cancelled);
   if (!quotes.length && !accts.length) return { ok:false, error:'errBalNone' };
+  if (!balCheckOk(check, [...quotes.map(q=>q.name), ...accts.map(a=>a.customer.name)], [...quotes.map(q=>q.id), ...accts.map(a=>a.quoteId)])) return { ok:false, error:'errBalNone' };
   const view = a => { const sched = a.schedule.map(it=>({ n:it.n, due:it.due, amount:it.amount, paid:r2(it.paid), status:instStatus(it) })), nx = sched.find(i=>i.status!=='Paid');
-    return { ref:a.quoteId, item:a.productName, price:a.price, months:a.months, monthly:a.monthly, paid:acctPaid(a), balance:acctBalance(a), status:acctStatus(a), next: nx ? { n:nx.n, due:nx.due, amount:r2(nx.amount-nx.paid), status:nx.status } : null, schedule:sched }; };
+    const receipts = a.schedule.flatMap(it=>(it.payments||[]).map(p=>({ n:it.n, date:p.date, amount:p.amount, rcpt:p.rcpt||'', method:p.method||'' }))).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,24);
+    return { ref:a.quoteId, item:a.productName, price:a.price, months:a.months, monthly:a.monthly, paid:acctPaid(a), balance:acctBalance(a), status:acctStatus(a), next: nx ? { n:nx.n, due:nx.due, amount:r2(nx.amount-nx.paid), status:nx.status } : null, schedule:sched, receipts }; };
   const all = accts.map(view), open = all.filter(a=>a.status!=='Fully Paid');
   const who = (accts[0]&&accts[0].customer.name) || (quotes[0]&&quotes[0].name) || '';
   return { ok:true, firstName: who.trim().split(/\s+/)[0]||'', accounts:open, fullyPaid: all.length-open.length,
@@ -1637,15 +1718,16 @@ function localBalance(phone){
 }
 async function submitBalance(form){
   if (M.sending) return;
-  const f = Object.fromEntries(new FormData(form)), phone = last10(f.phone);
-  M.phone = f.phone||'';
+  const f = Object.fromEntries(new FormData(form)), phone = last10(f.phone), check = (f.check||'').trim();
+  M.phone = f.phone||''; M.check = check;
   if (phone.length<10){ M.err='errBalReq'; renderModal(); return; }
+  if (!check){ M.err='errBalCheck'; renderModal(); return; }
   let r;
   if (API_URL){
     const mine = M, btn = form.querySelector('[type=submit]'); M.sending = true; if (btn){ btn.disabled=true; btn.textContent='Checking…'; }
-    try{ r = await api({ action:'balance', phone }); }catch(e){ r = { ok:false, error:'errNet' }; }
+    try{ r = await api({ action:'balance', phone, check }); }catch(e){ r = { ok:false, error:'errNet' }; }
     if (M !== mine) return; M.sending = false;
-  } else r = localBalance(phone);
+  } else r = localBalance(phone, check);
   if (!r || !r.ok){ M.err = (r && BAL_ERR[r.error]) ? r.error : 'errNet'; renderModal(); return; }
   M.res = r; M.err = ''; renderModal();
 }
@@ -1661,6 +1743,8 @@ function balAcctHTML(a, open){
       ${nx.status==='Overdue' && penaltyText()?`<p class="small" style="color:var(--bad);margin-top:8px">${esc(penaltyText())}</p>`:''}`:''}
     <details class="balsched"${open?' open':''}><summary>Payment schedule</summary><table><thead><tr><th>#</th><th>Due date</th><th class="r">Amount</th><th>Status</th></tr></thead>
       <tbody>${a.schedule.map(i=>`<tr><td class="num">${i.n}</td><td class="num">${fdate(i.due)}</td><td class="r num">${peso(i.amount)}${i.paid>0&&i.paid<i.amount?`<span class="sub">${peso(i.paid)} paid</span>`:''}</td><td><span class="pill ${PILL[i.status]||''}">${lab(i.status)}</span></td></tr>`).join('')}</tbody></table></details>
+    ${(a.receipts||[]).length?`<details class="balsched"><summary>Payments received (${a.receipts.length})</summary><table><thead><tr><th>Date</th><th>For</th><th class="r">Amount</th><th>Receipt no.</th></tr></thead>
+      <tbody>${a.receipts.map(x=>`<tr><td class="num">${fdate(x.date)}</td><td class="num">#${x.n}</td><td class="r num">${peso(x.amount)}</td><td class="num small">${esc(x.rcpt||'—')}</td></tr>`).join('')}</tbody></table></details>`:''}
   </div>`;
 }
 function balanceHTML(){
@@ -1677,6 +1761,8 @@ function balanceHTML(){
       ${A.map(a=>balAcctHTML(a, A.length===1)).join('')}
       ${R.length?`<div class="balreq"><b class="small">Requests we're still reviewing</b>${R.map(q=>`<div class="mrow small"><span>${esc(q.item)}${q.months?' · '+esc(mos(q.months)):''}</span><span class="muted num">${esc(q.ref)}</span></div>`).join('')}<span class="small muted">We'll message you soon.</span></div>`:''}
       ${r.fullyPaid&&A.length?`<p class="small muted" style="margin-top:10px">${r.fullyPaid} fully paid account${r.fullyPaid===1?' is':'s are'} not shown.</p>`:''}
+      ${r.fullyPaid?`<div class="suki-note"><b>★ You're a Suki!</b><span>Thank you for completing ${r.fullyPaid===1?'a purchase':r.fullyPaid+' purchases'} with us.${sukiOff()?` You get ${peso(sukiOff())} off the service charge on your next item.`:' Returning customers get faster approval.'}</span></div>`:''}
+      ${A.length?paySafeHTML():''}
       <p class="small muted" style="margin-top:12px">Pay through GCash, mobile banking or cash. Just paid? It shows here once we've recorded it. Something looks wrong? Message us.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px"><button class="btn" data-act="bal-again">Check another number</button>${msgr}</div>
     </div>`;
@@ -1684,6 +1770,7 @@ function balanceHTML(){
   return `${head}<div class="m-body"><form class="form" data-form="balance" novalidate>
     <p class="muted">Enter the mobile number you used when you requested your item.</p>
     <div class="field"><label for="bl-phone">Mobile number</label><input class="input num" id="bl-phone" name="phone" value="${esc(M.phone||'')}" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
+    <div class="field"><label for="bl-check">Reference number or first name</label><input class="input" id="bl-check" name="check" value="${esc(M.check||'')}" autocomplete="off" placeholder="e.g. MQ-1024 or Juan"><span class="hint">This keeps your balance private: someone with only your number can't see it.</span></div>
     ${M.err?`<p class="err" role="alert">${esc(BAL_ERR[M.err]||BAL_ERR.errNet)}</p>`:''}
     <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn primary">Check balance</button></div>
   </form></div>`;
@@ -1800,7 +1887,7 @@ function autoEmailStatus(){
 function todoHTML(){
   const s = S.settings, si = shopInfo(), m = msgrHref(), list = [];
   if (!m || /^https?:\/\/m\.me\/?$/i.test(m)) list.push('Facebook Page Messenger link');
-  if (!s.penaltyEn || s.penaltyEn===PENALTY_DEFAULTS.penaltyEn) list.push('Exact late payment penalty (the amount)');
+  if (!s.penaltyEn || s.penaltyEn.trim()===PENALTY_OLD) list.push('Exact late payment penalty (the amount)');
   if (!si.fbPage) list.push('Facebook Page link');
   if (!si.location) list.push('Location or service area');
   if (!si.hours) list.push('Business hours');
@@ -1828,7 +1915,7 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 function prodActions(p){
   return ui.pendingDelete===p.id
     ? `<button class="btn sm danger" data-act="prod-del-confirm" data-id="${p.id}">Delete</button><button class="btn sm" data-act="prod-del-cancel">Keep</button>`
-    : `<button class="btn sm" data-act="prod-edit" data-id="${p.id}">Edit</button><button class="iconbtn sm" data-act="prod-del" data-id="${p.id}" aria-label="Remove ${esc(p.name)}" title="Remove">${TRASH}</button>`;
+    : `<button class="btn sm" data-act="prod-edit" data-id="${p.id}">Edit</button><button class="btn sm ghost" data-act="prod-copy" data-id="${p.id}" title="Make a copy to add a similar item (another color or size)">Copy</button><button class="iconbtn sm" data-act="prod-del" data-id="${p.id}" aria-label="Remove ${esc(p.name)}" title="Remove">${TRASH}</button>`;
 }
 // Search and category filter for faster editing. Typing only redraws the list, so the search box keeps focus.
 function prodFiltered(){
@@ -2228,31 +2315,37 @@ function applyImport(){
 
 /* ---------- Quotes ---------- */
 function quoteActions(q){
-  return q.status==='Pending Review' ? `<button class="btn sm primary" data-act="approve" data-id="${q.id}">Approve</button><button class="btn sm" data-act="edit-quote" data-id="${q.id}">Edit</button><button class="btn sm" data-act="decline" data-id="${q.id}">Decline</button>`
+  const hasAcct = q.accountId && S.accounts.some(a=>a.id===q.accountId);
+  const del = ui.pendingQDel===q.id ? `<button class="btn sm danger" data-act="q-del-yes" data-id="${q.id}">Delete</button><button class="btn sm" data-act="q-del-no">Keep</button>` : `<button class="btn sm ghost" data-act="q-del" data-id="${q.id}" title="Delete for good (for test or spam requests)">Delete</button>`;
+  if (q.archived) return `<button class="btn sm" data-act="q-unarchive" data-id="${q.id}">Unarchive</button>${hasAcct?`<button class="btn sm" data-act="open-acct" data-id="${q.accountId}">Account</button>`:del}`;
+  const arch = q.status==='Declined' || q.status==='Completed' ? `<button class="btn sm ghost" data-act="q-archive" data-id="${q.id}" title="Hide it from the lists; nothing is deleted">Archive</button>` : '';
+  return (q.status==='Pending Review' ? `<button class="btn sm primary" data-act="approve" data-id="${q.id}">Approve</button><button class="btn sm" data-act="edit-quote" data-id="${q.id}">Edit</button><button class="btn sm" data-act="decline" data-id="${q.id}">Decline</button>`
     : q.status==='Approved' ? `<button class="btn sm" data-act="open-acct" data-id="${q.accountId||''}">Account</button>${q.accountId&&S.accounts.some(a=>a.id===q.accountId)?`<button class="btn sm" data-act="agreement" data-id="${q.accountId}">Agreement</button>`:''}<button class="btn sm ghost" data-act="complete" data-id="${q.id}">Mark completed</button>`
     : q.status==='Declined' ? `<button class="btn sm ghost" data-act="reopen" data-id="${q.id}">Reopen</button>`
-    : (q.accountId?`<button class="btn sm" data-act="open-acct" data-id="${q.accountId}">Account</button>`:'');
+    : (q.accountId?`<button class="btn sm" data-act="open-acct" data-id="${q.accountId}">Account</button>`:'')) + arch + (q.status==='Declined' && !hasAcct ? del : '');
 }
 function ownerQuotes(){
-  const statuses = ['Pending Review','Approved','Declined','Completed','All'];
-  const list = S.quotes.filter(q=>ui.quoteFilter==='All'||q.status===ui.quoteFilter).sort((a,b)=>b.createdAt-a.createdAt);
+  const statuses = ['Pending Review','Approved','Declined','Completed','All','Archived'];
+  const inF = (q,f) => f==='Archived' ? !!q.archived : !q.archived && (f==='All' || q.status===f);
+  const list = S.quotes.filter(q=>inF(q,ui.quoteFilter)).sort((a,b)=>b.createdAt-a.createdAt);
   const prodLine = q => `${q.custom&&!q.price ? `${q.months?'Prefers '+mos(q.months):'Term not decided'}${q.link?` · <a href="${esc(linkify(q.link))}" target="_blank" rel="noopener">Item link</a>`:''}` : `${mos(q.months)} · price ${peso(q.price)}`}`;
   const money = q => q.custom&&!q.price ? 'Price to be quoted' : `${peso(q.dp)} service charge · ${peso(plan(q.price,q.months).monthly)}${q.months===1?'':'/mo'} · total ${peso(q.total)}`;
   return `
   <div class="o-head"><div><h2>Quote requests</h2><p class="muted small">Review each request, confirm with the customer on Messenger, then approve to create an installment account.</p></div></div>
-  <div class="toolbar"><div class="chips">${statuses.map(s=>`<button class="chip" data-act="qfilter" data-f="${s}" aria-pressed="${ui.quoteFilter===s}">${s}<span class="ct">${s==='All'?S.quotes.length:S.quotes.filter(q=>q.status===s).length}</span></button>`).join('')}</div></div>
+  <div class="toolbar"><div class="chips">${statuses.map(s=>`<button class="chip" data-act="qfilter" data-f="${s}" aria-pressed="${ui.quoteFilter===s}">${s}<span class="ct">${S.quotes.filter(q=>inF(q,s)).length}</span></button>`).join('')}</div></div>
+  ${ui.quoteFilter==='Archived'?'<p class="small muted" style="margin:-4px 0 12px">Archived requests are hidden from the other lists. Delete removes a request for good; requests with an account can only be archived.</p>':''}
   ${list.length?`<div class="tablewrap otable-wrap"><table class="otable">
     <thead><tr><th>Request</th><th>Customer</th><th>Item</th><th class="r">Amounts</th><th>Status</th><th class="r stick">Actions</th></tr></thead>
     <tbody>${list.map(q=>`<tr>
       <td><b class="num">${esc(q.id)}</b><span class="sub">${fdt(q.createdAt)}${q.sample?' · Sample':''}</span></td>
-      <td><b>${esc(q.name)}</b><span class="sub num">${esc(q.contact)}</span>${q.msgrAt?`<span class="pill info plain" title="Opened Messenger from the request screen ${esc(fdt(q.msgrAt))}">Opened Messenger</span> `:''}${q.messenger?`<a class="small" href="${esc(linkify(q.messenger))}" target="_blank" rel="noopener">Messenger</a>`:''}</td>
+      <td><b>${esc(q.name)}</b>${isSuki(q.contact)&&q.status==='Pending Review'?' '+SUKI_PILL:''}<span class="sub num">${esc(q.contact)}</span>${q.msgrAt?`<span class="pill info plain" title="Opened Messenger from the request screen ${esc(fdt(q.msgrAt))}">Opened Messenger</span> `:''}${q.messenger?`<a class="small" href="${esc(linkify(q.messenger))}" target="_blank" rel="noopener">Messenger</a>`:''}</td>
       <td style="min-width:200px">${esc(q.productName)}${q.custom?' <span class="pill info plain">Custom request</span>':''}${q.editedAt?` <span class="pill plain" title="Edited ${esc(fdt(q.editedAt))}">Edited</span>`:''}<span class="sub">${prodLine(q)}</span>${q.message?`<span class="sub" style="font-style:italic">"${esc(q.message)}"</span>`:''}${q.ownerNote?`<span class="sub"><b>Agreed:</b> ${esc(q.ownerNote)}</span>`:''}</td>
       <td class="r num small">${q.custom&&!q.price?'<span class="muted">Price to be quoted</span>':`<b>${peso(plan(q.price,q.months).monthly)}${q.months===1?'':'/mo'}</b><span class="sub">${peso(q.dp)} service charge · total ${peso(q.total)}</span>`}</td>
       <td>${pill(q.status)}</td>
       <td class="actions stick">${quoteActions(q)}</td>
     </tr>`).join('')}</tbody></table></div>
   <div class="ocards">${list.map(q=>`<div class="ocard">
-      <div class="oc-top"><div style="min-width:0"><b>${esc(q.name)}</b><span class="meta num">${esc(q.contact)} · ${esc(q.id)} · ${fdt(q.createdAt)}</span>${q.msgrAt?'<span class="pill info plain" style="margin-top:4px">Opened Messenger</span>':''}</div>${pill(q.status)}</div>
+      <div class="oc-top"><div style="min-width:0"><b>${esc(q.name)}</b>${isSuki(q.contact)&&q.status==='Pending Review'?' '+SUKI_PILL:''}<span class="meta num">${esc(q.contact)} · ${esc(q.id)} · ${fdt(q.createdAt)}</span>${q.msgrAt?'<span class="pill info plain" style="margin-top:4px">Opened Messenger</span>':''}</div>${pill(q.status)}</div>
       <div><b class="oc-item">${esc(q.productName)}</b>${q.custom?' <span class="pill info plain">Custom</span>':''}${q.editedAt?' <span class="pill plain">Edited</span>':''}<span class="meta">${prodLine(q)}</span><span class="meta num">${money(q)}</span>${q.message?`<span class="meta" style="font-style:italic">"${esc(q.message)}"</span>`:''}</div>
       <div class="oc-acts">${q.messenger?`<a class="btn sm" href="${esc(linkify(q.messenger))}" target="_blank" rel="noopener">${I.msgr}<span>Messenger</span></a>`:''}${quoteActions(q)}</div>
     </div>`).join('')}</div>`:`<div class="empty">No ${ui.quoteFilter==='All'?'':ui.quoteFilter.toLowerCase()+' '}requests.</div>`}`;
@@ -2285,7 +2378,9 @@ function approveHTML(){
     </div>
     ${approvalChecksHTML(q)}
     ${q.message?`<p class="small muted">Customer note: "${esc(q.message)}"</p>`:''}${q.ownerNote?`<p class="small muted"><b>Agreed with customer:</b> ${esc(q.ownerNote)}</p>`:''}
-    ${(()=>{ const c=customers().get(ckey(q.contact)); if(!c||!c.accounts.length) return ''; const st=custStats(c); return `<div class="callout" style="border-style:solid;margin:0">${I.info}<div><b>Returning customer.</b> ${c.accounts.length} earlier purchase${c.accounts.length>1?'s':''} · ${peso(st.outstanding)} outstanding · ${recordPill(st)} <button type="button" class="btn sm" style="margin-left:4px" data-act="open-cust" data-id="${esc(c.key)}">View customer</button></div></div>`; })()}
+    ${isSuki(q.contact) && sukiOff() && !cu && q.dp>0 ? `<label for="ap-suki" class="agree-line"><input type="checkbox" id="ap-suki" name="suki" checked> ★ Suki discount: ${peso(Math.min(sukiOff(), q.dp))} off the service charge (${peso(q.dp)} → ${peso(Math.max(0,q.dp-sukiOff()))})</label>` : ''}
+    ${isSuki(q.contact) && sukiOff() && cu ? `<p class="small muted">★ Suki customer: remember the ${peso(sukiOff())} discount when you enter the service charge.</p>` : ''}
+    ${(()=>{ const c=customers().get(ckey(q.contact)); if(!c||!c.accounts.length) return ''; const st=custStats(c); return `<div class="callout" style="border-style:solid;margin:0">${I.info}<div><b>${isSuki(q.contact)?'★ Suki customer':'Returning customer'}.</b> ${c.accounts.length} earlier purchase${c.accounts.length>1?'s':''} · ${peso(st.outstanding)} outstanding · ${recordPill(st)} <button type="button" class="btn sm" style="margin-left:4px" data-act="open-cust" data-id="${esc(c.key)}">View customer</button></div></div>`; })()}
     ${cu ? `<p class="small muted">Set the terms you agreed with the customer on Messenger.</p>
     <div class="row2">
       <div class="field"><label for="ap-price">Item price (₱)</label><input class="input num" type="number" min="1" step="0.01" id="ap-price" name="price" value="${q.price||''}" placeholder="Include delivery for large items"></div>
@@ -2368,6 +2463,7 @@ function submitApprove(form){
   if (!f.start || !f.first){ M.err='Choose both dates.'; renderModal(); return; }
   if (f.first < f.start){ M.err='The first due date should be on or after the start date.'; renderModal(); return; }
   if (!q.custom){ const pl = plan(q.price, q.months); Object.assign(q, { monthly:pl.monthly, last:pl.last }); }
+  if (f.suki && !q.custom && !q.sukiOff){ const off = Math.min(sukiOff(), q.dp); if (off>0) Object.assign(q, { dp:r2(q.dp-off), sukiOff:off, total:r2(q.dp-off+q.price) }); }
   const a = createAccount(q, f.start, f.first, !!f.dpPaid, f.cardId);
   toast('Account created'); M = {kind:'sendmail', id:a.id, type:'approval', fromApprove:true}; renderModal(); render();
 }
@@ -2424,7 +2520,7 @@ function shopTextEditorsHTML(){
     <div class="acts"><button class="btn sm" data-act="gtk-add">+ Add line</button>${custom('goodToKnow')?`<button class="btn sm ghost" data-act="gtk-reset">Restore the original list</button>`:''}</div>
   </details>
   <details class="ed-sec" data-sec="faq" ${edOpen('faq')}><summary><h3>Questions (FAQ) <span class="pill plain">${F.length}</span></h3><span class="small muted">Shown near the bottom of the shop</span></summary>
-    <p class="small muted" style="margin-bottom:10px">Shown near the bottom of the shop. In answers, <b>{penalty}</b> becomes your late payment penalty text and <b>{deliveryAreas}</b> your delivery areas from Settings.</p>
+    <p class="small muted" style="margin-bottom:10px">Shown near the bottom of the shop. In answers, <b>{penalty}</b> becomes your late payment penalty text, <b>{deliveryAreas}</b> your delivery areas and <b>{paySafe}</b> the "pay safely" note with your official payment accounts from Settings.</p>
     ${F.map((x,i)=>`<div class="rem ed-row faq-grid">
       <div class="field"><label for="faq-q-${i}">Question</label><input class="input" id="faq-q-${i}" data-faq="${i}" data-field="q" value="${esc(x.q||'')}"></div>
       <div class="field"><label for="faq-a-${i}">Answer</label><textarea class="input" id="faq-a-${i}" data-faq="${i}" data-field="a" style="min-height:70px">${esc(x.a||'')}</textarea></div>
@@ -2605,19 +2701,19 @@ function ownerCustomers(){
       <td class="small" style="min-width:160px">${c.accounts.length?`<b>${c.accounts.length}</b> purchase${c.accounts.length>1?'s':''}${st.activeCount?` · ${st.activeCount} active`:''}<span class="sub">${esc(c.accounts.map(a=>a.productName).join(', '))}</span>`:`<span class="muted">${c.quotes.filter(q=>q.status==='Pending Review').length?'Request pending':'No purchases'}</span>`}</td>
       <td class="r num"><b>${peso(st.outstanding)}</b></td>
       <td class="small">${st.next?`${peso(remaining(st.next.it))}<span class="sub">${dueLabel(st.next.it)}</span>`:'—'}</td>
-      <td>${c.accounts.length?recordPill(st):'—'}</td>
+      <td>${c.accounts.length?recordPill(st):'—'}${paidOffCount(c.key)?' '+SUKI_PILL:''}</td>
       <td class="r num">${nNotes||'—'}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 function payMethodText(p){ return [p.method, p.ref?`Ref ${p.ref}`:''].filter(Boolean).join(' · '); }
 function payHistoryHTML(rows, showProduct){
   if (!rows.length) return `<p class="small muted">No payments recorded yet.</p>`;
   return `<div class="tablewrap"><table>
-    <thead><tr><th>Date</th>${showProduct?'<th>Product</th>':''}<th>For</th><th class="r">Amount</th><th>Method / reference</th><th>Note</th>${showProduct?'':'<th></th>'}</tr></thead>
+    <thead><tr><th>Date</th>${showProduct?'<th>Product</th>':''}<th>For</th><th class="r">Amount</th><th>Method / reference</th><th>Receipt</th><th>Note</th>${showProduct?'':'<th></th>'}</tr></thead>
     <tbody>${rows.map(({a,it,p})=>`<tr>
       <td class="num">${fdate(p.date)}</td>${showProduct?`<td>${esc(a.productName)}</td>`:''}
       <td class="num">#${it.n} of ${a.months}</td><td class="r num"><b>${peso(p.amount)}</b></td>
-      <td class="small">${esc(payMethodText(p))||'<span class="muted">—</span>'}</td><td class="small" style="min-width:140px">${esc(p.note)||'<span class="muted">—</span>'}</td>
-      ${showProduct?'':`<td class="actions">${M.rmPay===p.id?`<button class="btn sm danger" data-act="pay-rm-yes" data-a="${a.id}" data-id="${p.id}">Remove</button><button class="btn sm" data-act="pay-rm-no">Keep</button>`:`<button class="btn sm ghost" data-act="pay-rm" data-id="${p.id}" title="Remove a payment recorded by mistake">Remove</button>`}</td>`}
+      <td class="small">${esc(payMethodText(p))||'<span class="muted">—</span>'}</td><td class="small num">${esc(p.rcpt||'')||'<span class="muted">—</span>'}</td><td class="small" style="min-width:140px">${esc(p.note)||'<span class="muted">—</span>'}</td>
+      ${showProduct?'':`<td class="actions">${M.rmPay===p.id?`<button class="btn sm danger" data-act="pay-rm-yes" data-a="${a.id}" data-id="${p.id}">Remove</button><button class="btn sm" data-act="pay-rm-no">Keep</button>`:`<button class="btn sm" data-act="pay-edit" data-a="${a.id}" data-n="${it.n}" data-id="${p.id}">Edit</button><button class="btn sm" data-act="mail" data-type="receipt" data-id="${a.id}" data-pay="${p.id}" title="Email a receipt for this payment">Receipt</button><button class="btn sm ghost" data-act="pay-rm" data-id="${p.id}" title="Remove a payment recorded by mistake">Remove</button>`}</td>`}
     </tr>`).join('')}</tbody></table></div>`;
 }
 function notesHTML(key, accounts, fixedAcct){
@@ -2810,6 +2906,7 @@ function agreementData(a){
   const terms = [
     `Pay each monthly amount on or before its due date. Your due day is the ${a.dueDay}${ord(a.dueDay)} of each month.`,
     'Pay through GCash, mobile banking or cash, and keep your proof of payment.',
+    paySafeText(),
     penaltyText() ? `Late payments: ${penaltyText()}` : '',
     `The item remains the property of ${s.shopName||'AbotVida'} until the total is fully paid. Until then, the customer may not sell, pawn, lend or give it away.`,
     `If the customer misses 2 or more monthly payments, or keeps paying late and does not settle within 7 days of a written reminder (a Messenger message is fine), ${s.shopName||'AbotVida'} may cancel this agreement. The customer must then return the item with its box, charger and accessories, in good condition, within 7 days.`,
@@ -2884,7 +2981,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}caption{text-align:left;f
   return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${agreementDoc(a, true)}</body></html>`;
 }
 /* ---------- Emails to the customer (sent only when the owner presses Send) ---------- */
-function mailDraft(a, kind){
+function mailDraft(a, kind, payId){
   const s = S.settings, shop = s.shopName||'AbotVida', c = a.customer||{}, first = (c.name||'').split(' ')[0] || 'there', pl = plan(a.price, a.months);
   const m = msgrHref(), msgr = m && !/^https?:\/\/m\.me\/?$/i.test(m) ? m : '';
   const monthly = a.months===1 ? `${peso(a.price)} due after 1 month` : `${peso(pl.monthly)} × ${pl.last!==pl.monthly?a.months-1:a.months}${pl.last!==pl.monthly?` (last month ${peso(pl.last)})`:''}`;
@@ -2897,6 +2994,26 @@ function mailDraft(a, kind){
     '• Pay monthly through GCash, mobile banking or cash, and keep your proof of payment.', '',
     'Your installment agreement is attached. Please read it; we will both sign it when you receive the item.',
     `Check your balance anytime: ${balanceUrl()}`, sign].join('\n') };
+  if (kind==='receipt'){
+    const hit = a.schedule.flatMap(it=>(it.payments||[]).map(p=>({it,p}))).find(x=>x.p.id===payId) || a.schedule.flatMap(it=>(it.payments||[]).map(p=>({it,p}))).sort((x,y)=>(y.p.at||0)-(x.p.at||0))[0];
+    if (!hit) return { subject:'', text:'', attach:false, none:true, noneMsg:'No payments recorded on this account yet.' };
+    const {it, p} = hit, nx = nextDue(a);
+    return { subject:`Payment received: ${peso(p.amount)} · ${a.productName}${p.rcpt?' · '+p.rcpt:''}`, attach:false, n:it.n, text:[
+      `Hi ${first},`, '', `Thank you! We received your payment.`, '',
+      p.rcpt?`Receipt no.: ${p.rcpt}`:'', `Date: ${fdate(p.date)}`, `Amount: ${peso(p.amount)}${p.method?' via '+p.method:''}${p.ref?' (ref '+p.ref+')':''}`,
+      `For: payment ${it.n} of ${a.months} · ${a.productName} (${a.quoteId})`, '',
+      `Total paid so far: ${peso(acctPaid(a))} of ${peso(a.price)}`, `Balance left: ${peso(acctBalance(a))}`,
+      nx ? `Next payment: ${peso(remaining(nx))} due on ${fdate(nx.due)}` : 'This account is now fully paid.', '',
+      paySafeText(), `Check your balance anytime: ${balanceUrl()}`, sign].filter((x,i,arr)=>x!==''||arr[i-1]!=='').join('\n') };
+  }
+  if (kind==='paidoff'){
+    const off = sukiOff(), site = location.origin + location.pathname;
+    return { subject:`Fully paid: ${a.productName}. Salamat, ${first}!`, attach:false, text:[
+      `Hi ${first},`, '', `Congratulations! Your installment for ${a.productName} (${a.quoteId}) is fully paid. The item is now completely yours.`, '',
+      `Total paid: ${peso(r2((+a.dp||0)+a.price))} (service charge ${peso(a.dp)} + item price ${peso(a.price)})`, `Completed on: ${fdate(a.paidOffAt||today())}`, '',
+      `Thank you for paying with us. You're now an ${shop} Suki.`, off?`As a thank-you, you get ${peso(off)} off the service charge on your next item. Just mention this email when you request.`:'Next time you request an item, you get faster approval as a returning customer.', '',
+      `Happy with your item? A short review helps other buyers trust us: ${site}#review`, `See what's new: ${site}`, sign].join('\n') };
+  }
   if (kind==='agreement') return { subject:`Your ${shop} installment agreement (${a.quoteId})`, attach:true, text:[
     `Hi ${first},`, '', `Attached is your installment agreement for ${a.productName} (${a.quoteId}).`, '',
     `Monthly payment: ${monthly}`, `Balance left: ${peso(acctBalance(a))}`, '',
@@ -2912,21 +3029,21 @@ function mailDraft(a, kind){
   lines.push(`Item: ${a.productName}`, `Balance left: ${peso(acctBalance(a))}`, '', 'Pay through GCash, mobile banking or cash, and send us your proof of payment.', 'If you have already paid, thank you, and please ignore this email.', sign);
   return { subject, text:lines.join('\n'), attach:false, n:it.n };
 }
-const MAIL_KIND = { approval:'Approval email', agreement:'Agreement email', reminder:'Payment reminder email' };
+const MAIL_KIND = { approval:'Approval email', agreement:'Agreement email', reminder:'Payment reminder email', receipt:'Payment receipt email', paidoff:'Fully paid thank-you email' };
 function sendMailHTML(){
   const a = S.accounts.find(x=>x.id===M.id); if (!a) return '';
-  if (!M.draft) M.draft = mailDraft(a, M.type);
+  if (!M.draft) M.draft = mailDraft(a, M.type, M.payId);
   const d = M.draft, email = (a.customer||{}).email||'', log = (a.mailLog||[]).filter(l=>l.kind===M.type).sort((x,y)=>y.at-x.at)[0];
   return `<div class="m-head"><div><p class="eyebrow">${esc(a.quoteId)} · ${esc(a.customer.name)}</p><h2 style="font-size:22px;margin-top:4px">${MAIL_KIND[M.type]}</h2>
     <p class="small muted" style="margin-top:4px">Nothing is sent until you press Send. You can edit the message first.${log?` Last sent ${esc(fdt(log.at))}.`:''}</p></div><button class="xbtn" data-act="close" aria-label="Close">${I.x}</button></div>
-  <div class="m-body">${d.none?`<p>This account has no payments left to remind about.</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="open-acct" data-id="${a.id}">Back to account</button></div>`:`<form class="form" data-form="sendmail" novalidate>
+  <div class="m-body">${d.none?`<p>${esc(d.noneMsg||'This account has no payments left to remind about.')}</p><div style="display:flex;justify-content:flex-end"><button class="btn" data-act="open-acct" data-id="${a.id}">Back to account</button></div>`:`<form class="form" data-form="sendmail" novalidate>
     <div class="field"><label for="ml-to">To</label><input class="input" id="ml-to" name="to" type="email" value="${esc(M.to!=null?M.to:email)}" placeholder="customer@example.com">${email?'':'<span class="hint">No email on this account yet. It will be saved to the account when you send.</span>'}</div>
     <div class="field"><label for="ml-sub">Subject</label><input class="input" id="ml-sub" name="subject" value="${esc(d.subject)}"></div>
     <div class="field"><label for="ml-text">Message</label><textarea class="input" id="ml-text" name="text" rows="14" style="min-height:280px;font-size:14px">${esc(d.text)}</textarea></div>
     <label class="agree-line" for="ml-att"><input type="checkbox" id="ml-att" name="attach" ${d.attach?'checked':''}> Attach the agreement (PDF)</label>
     ${M.err?`<p class="err" role="alert">${esc(M.err)}</p>`:''}
     ${API_URL?'':'<p class="small muted">Preview: emails are not really sent here.</p>'}
-    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">${M.fromApprove?`<button type="button" class="btn" data-act="open-acct" data-id="${a.id}">Skip for now</button>`:`<button type="button" class="btn" data-act="open-acct" data-id="${a.id}">Cancel</button>`}<button type="submit" class="btn primary">${M.sending?'Sending…':'Send email'}</button></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">${M.fromApprove?`<button type="button" class="btn" data-act="open-acct" data-id="${a.id}">Skip for now</button>` : M.fromPay?`<button type="button" class="btn" data-act="open-acct" data-id="${a.id}">Skip, don't email</button>`:`<button type="button" class="btn" data-act="open-acct" data-id="${a.id}">Cancel</button>`}<button type="submit" class="btn primary">${M.sending?'Sending…':'Send email'}</button></div>
   </form>`}</div>`;
 }
 async function submitSendMail(form){
@@ -2966,33 +3083,42 @@ function agreementText(a){
 const METHODS = ['GCash','Maya','Bank transfer','Cash','Other'];
 function recalcInst(it){ const ps=it.payments||[]; it.paid=r2(ps.reduce((s,p)=>s+p.amount,0)); it.paidDate = ps.length ? ps.map(p=>p.date).sort().at(-1) : ''; }
 function payHTML(){
-  const a = S.accounts.find(x=>x.id===M.a), it = a.schedule.find(i=>i.n===M.n), rem = remaining(it);
-  return `<div class="m-head"><div><p class="eyebrow">${esc(a.customer.name)}</p><h2 style="font-size:22px;margin-top:4px">Record payment #${it.n} of ${a.months}</h2></div><button class="xbtn" data-act="close" aria-label="Close">${I.x}</button></div>
+  const a = S.accounts.find(x=>x.id===M.a), it = a.schedule.find(i=>i.n===M.n), ed = M.editId ? (it.payments||[]).find(p=>p.id===M.editId) : null;
+  const rem = ed ? r2(remaining(it) + ed.amount) : remaining(it), v = ed || {};
+  return `<div class="m-head"><div><p class="eyebrow">${esc(a.customer.name)}${ed&&ed.rcpt?' · Receipt '+esc(ed.rcpt):''}</p><h2 style="font-size:22px;margin-top:4px">${ed?'Edit payment':'Record payment'} #${it.n} of ${a.months}</h2></div><button class="xbtn" data-act="close" aria-label="Close">${I.x}</button></div>
   <div class="m-body"><form class="form" data-form="pay" novalidate>
     <div class="mini-summary num"><div><span>Product</span><b>${esc(a.productName)}</b></div><div><span>Due date</span><b>${fdate(it.due)}</b></div><div><span>Amount due</span><b>${peso(it.amount)}</b></div>${it.paid?`<div><span>Already paid</span><b>${peso(it.paid)}</b></div>`:''}<div><span>Remaining</span><b>${peso(rem)}</b></div></div>
     <div class="row2">
-      <div class="field"><label for="pay-amt">Amount received (₱)</label><input class="input num" type="number" id="pay-amt" name="amount" min="0.01" step="0.01" value="${rem}" required><span class="hint">Partial payments are allowed.</span></div>
-      <div class="field"><label for="pay-date">Payment date</label><input class="input" type="date" id="pay-date" name="date" value="${today()}" required></div>
+      <div class="field"><label for="pay-amt">Amount received (₱)</label><input class="input num" type="number" id="pay-amt" name="amount" min="0.01" step="0.01" value="${ed?ed.amount:rem}" required><span class="hint">Partial payments are allowed.${ed?` Up to ${peso(rem)}.`:''}</span></div>
+      <div class="field"><label for="pay-date">Payment date</label><input class="input" type="date" id="pay-date" name="date" value="${v.date||today()}" required></div>
     </div>
     <div class="row2">
-      <div class="field"><label for="pay-method">Paid through</label><select class="input" id="pay-method" name="method">${METHODS.map(m=>`<option>${m}</option>`).join('')}</select></div>
-      <div class="field"><label for="pay-ref">Reference no. <span class="hint">(optional)</span></label><input class="input num" id="pay-ref" name="ref" placeholder="GCash or bank ref"></div>
+      <div class="field"><label for="pay-method">Paid through</label><select class="input" id="pay-method" name="method">${METHODS.map(m=>`<option ${v.method===m?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div class="field"><label for="pay-ref">Reference no. <span class="hint">(optional)</span></label><input class="input num" id="pay-ref" name="ref" value="${esc(v.ref||'')}" placeholder="GCash or bank ref"></div>
     </div>
-    <div class="field"><label for="pay-note">Note <span class="hint">(optional)</span></label><input class="input" id="pay-note" name="note" placeholder="e.g. Paid by her sister, balance next week"></div>
+    <div class="field"><label for="pay-note">Note <span class="hint">(optional)</span></label><input class="input" id="pay-note" name="note" value="${esc(v.note||'')}" placeholder="e.g. Paid by her sister, balance next week"></div>
     ${M.err?`<p class="err" role="alert">${esc(M.err)}</p>`:''}
-    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" data-act="${M.back?'back-acct':'close'}">Cancel</button><button type="submit" class="btn primary">Save payment</button></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn" data-act="${M.back?'back-acct':'close'}">Cancel</button><button type="submit" class="btn primary">${ed?'Save changes':'Save payment'}</button></div>
   </form></div>`;
 }
 function submitPay(form){
   const f = Object.fromEntries(new FormData(form));
-  const a = S.accounts.find(x=>x.id===M.a), it = a.schedule.find(i=>i.n===M.n), amt = r2(+f.amount), rem = remaining(it);
+  const a = S.accounts.find(x=>x.id===M.a), it = a.schedule.find(i=>i.n===M.n), amt = r2(+f.amount);
+  it.payments = it.payments||[];
+  const ed = M.editId ? it.payments.find(p=>p.id===M.editId) : null, rem = ed ? r2(remaining(it) + ed.amount) : remaining(it);
   if (!(amt>0)){ M.err='Enter an amount above ₱0.'; renderModal(); return; }
   if (amt > rem + 0.001){ M.err=`This installment only has ${peso(rem)} left. Record any extra on the next installment.`; renderModal(); return; }
   if (!f.date){ M.err='Choose the payment date.'; renderModal(); return; }
-  it.payments = it.payments||[];
-  it.payments.push({ id:uid('pay'), amount:amt, date:f.date, method:f.method||'', ref:(f.ref||'').trim(), note:(f.note||'').trim(), at:Date.now() });
-  recalcInst(it); save();
-  toast(`Payment of ${peso(amt)} recorded`);
+  const vals = { amount:amt, date:f.date, method:f.method||'', ref:(f.ref||'').trim(), note:(f.note||'').trim() };
+  let pay;
+  if (ed){ Object.assign(ed, vals, { editedAt:Date.now() }); if (!ed.rcpt) ed.rcpt = rcptNo(ed.date); pay = ed; }
+  else { pay = { id:uid('pay'), ...vals, rcpt:rcptNo(f.date), at:Date.now() }; it.payments.push(pay); }
+  recalcInst(it);
+  if (!ed && a.paidOffAt && acctStatus(a)!=='Fully Paid') a.paidOffAt = '';
+  const paidOff = markPaidOff(a); save();
+  toast(ed ? 'Payment updated' : paidOff ? 'Fully paid! Account completed' : `Payment of ${peso(amt)} recorded · ${pay.rcpt}`);
+  // Offer the receipt (or the fully paid thank-you) by email right away; nothing is sent until the owner presses Send.
+  if (!ed && (a.customer||{}).email){ M = {kind:'sendmail', id:a.id, type: paidOff?'paidoff':'receipt', payId:pay.id, fromPay:true, fromCust:M.fromCust}; renderModal(); render(); return; }
   if (M.back){ M = {kind:'account', id:a.id, fromCust:M.fromCust}; renderModal(); } else closeModal();
   render();
 }
@@ -3114,7 +3240,7 @@ function submitEditAcct(form){
 
 /* ---------- Reminders ---------- */
 function reminderText(a,it){
-  if (instStatus(it)==='Overdue') return `Hi ${a.customer.name.split(' ')[0]}, your installment payment of ${peso(remaining(it))} was due on ${fdate(it.due)} and we have not received it yet. ${S.settings.penaltyEn?S.settings.penaltyEn+' ':''}Please pay as soon as you can, or message us if you need help.`;
+  if (instStatus(it)==='Overdue') return `Hi ${a.customer.name.split(' ')[0]}, your installment payment of ${peso(remaining(it))} was due on ${fdate(it.due)} and we have not received it yet. ${penaltyText()?penaltyText()+' ':''}Please pay as soon as you can, or message us if you need help.`;
   const tpl = remOf(a).message || S.settings.reminderTemplate;
   return tpl.replaceAll('{name}',a.customer.name.split(' ')[0]).replaceAll('{amount}',peso(remaining(it))).replaceAll('{date}',fdate(it.due));
 }
@@ -3180,6 +3306,7 @@ function ownerSettings(){
         <div class="field"><label for="st-days">"Due soon" window (days)</label><input class="input num" id="st-days" name="dueSoonDays" type="number" min="1" max="31" value="${s.dueSoonDays}"></div>
         <div class="field"><label for="st-pen-en">Late payment penalty</label><textarea class="input" id="st-pen-en" name="penaltyEn">${esc(s.penaltyEn||'')}</textarea><span class="hint">Shown to customers on every offer, and they must tick "I understand" before sending a request. Add your exact amount, e.g. "₱100 for every week late."</span></div>
         <div class="field"><label for="st-tpl">Reminder message</label><textarea class="input" id="st-tpl" name="reminderTemplate">${esc(s.reminderTemplate)}</textarea><span class="hint">Use {name}, {amount} and {date}.</span></div>
+        <div class="field"><label for="st-suki">Suki discount (₱ off the service charge)</label><input class="input num" id="st-suki" name="sukiOff" type="number" min="0" step="1" value="${esc(s.sukiOff||'')}" placeholder="e.g. 500"><span class="hint">For customers who have fully paid a purchase before. Offered when you approve their next request, and mentioned in the fully paid email and on Check my balance. Blank = no discount.</span></div>
         <div class="field"><label for="st-limit">First-purchase limit (₱)</label><input class="input num" id="st-limit" name="newCustLimit" type="number" min="0" step="1" value="${esc(s.newCustLimit||'')}" placeholder="e.g. 15000"><span class="hint">A customer without a fully paid purchase yet, asking for an item above this price, gets a warning before you approve. Blank = no limit.</span></div>
         <div class="field"><span class="lab">Chat assistant</span>
           <label for="st-chat" class="agree-line"><input type="checkbox" id="st-chat" name="chatOn" ${s.chatOn!==false?'checked':''}> Show the AbotVida Assistant chat bubble on the shop</label>
@@ -3197,6 +3324,7 @@ function ownerSettings(){
         <div class="field"><label for="si-loc">Location or service area</label><input class="input" id="si-loc" name="si_location" value="${esc(shopInfo().location||'')}" placeholder="e.g. Quezon City, Metro Manila"></div>
         <div class="field"><label for="si-hrs">Business hours</label><input class="input" id="si-hrs" name="si_hours" value="${esc(shopInfo().hours||'')}" placeholder="e.g. Mon–Sat, 9 AM–6 PM"></div>
         <div class="field"><label for="si-del">Delivery areas</label><input class="input" id="si-del" name="si_deliveryAreas" value="${esc(shopInfo().deliveryAreas||'')}" placeholder="e.g. Metro Manila and Rizal"><span class="hint">Shown in the FAQ. Blank: customers are asked to message you.</span></div>
+        <div class="field"><label for="si-pay">Official payment accounts</label><textarea class="input" id="si-pay" name="payAccounts" placeholder="GCash 0917 ••• 4567 · Juan D. Cruz&#10;BPI ••••1234 · Juan D. Cruz">${esc(s.payAccounts||'')}</textarea><span class="hint">One per line: the account name and only part of the number. Shown in a "Pay safely" note on Check my balance, the FAQ, receipts and the agreement, so customers aren't fooled by fake accounts. Blank: customers are told to pay only to the account you give them on your Facebook Page.</span></div>
         <div class="field"><label for="si-dti">DTI registration number</label><input class="input" id="si-dti" name="si_dtiNo" value="${esc(shopInfo().dtiNo||'')}" placeholder="Add once registered"></div>
         <div class="field"><label for="si-pv">Privacy contact email</label><input class="input" id="si-pv" name="si_privacyEmail" type="email" value="${esc(shopInfo().privacyEmail||'')}" placeholder="privacy@yourdomain.com"><span class="hint">Shown in the privacy notice. Blank: customers are asked to message your Facebook Page.</span></div>
         <div><button type="submit" class="btn primary">Save settings</button></div>
@@ -3249,10 +3377,10 @@ async function api(payload){
 
 /* ---------- Shop ---------- */
 function applyCatalog(c){
-  S.products = c.products||[]; S.banners = c.banners||[]; S.gallery = c.gallery||[]; S.reviews = c.reviews||[]; S.sold = c.sold||{};
+  S.products = c.products||[]; S.banners = c.banners||[]; S.gallery = c.gallery||[]; S.reviews = c.reviews||[]; S.sold = c.sold||{}; S.paidOff = +c.paidOff||0;
   Object.assign(S.settings, c.settings||{});
 }
-const catSig = () => JSON.stringify([S.products,S.banners,S.gallery,S.reviews,S.sold,S.settings]);
+const catSig = () => JSON.stringify([S.products,S.banners,S.gallery,S.reviews,S.sold,S.paidOff,S.settings]);
 async function refreshCatalog(){
   try{
     const c = await api(); if (!c || !c.ok) throw new Error('bad');
@@ -3312,6 +3440,16 @@ function signOutLocal(msg){
   S = blankState(); closeModal(); render(); refreshCatalog();
 }
 
+/* ---------- One-time updates to the owner's data ---------- */
+// Returns true when something changed (it is then saved like any other edit).
+function ownerMigrate(){
+  let ch = false;
+  if ((S.settings.penaltyEn||'').trim()===PENALTY_OLD){ S.settings.penaltyEn = PENALTY_DEFAULTS.penaltyEn; ch = true; }      // ₱500 penalty (Dec 9)
+  if (!S.settings.faqSafe){ if (Array.isArray(S.settings.faq) && !S.settings.faq.some(x=>/\{paySafe\}/.test(x.a||''))) S.settings.faq.push({...SAFE_FAQ}); S.settings.faqSafe = true; ch = true; }
+  S.accounts.forEach(a=>{ if (markPaidOff(a)) ch = true; a.schedule.forEach(it=>(it.payments||[]).forEach(p=>{ if (!p.rcpt){ p.rcpt = rcptNo(p.date); ch = true; } })); });
+  return ch;
+}
+
 /* ---------- Owner data ---------- */
 function syncSnapshot(s){ const o = {}; SYNC_COLLS.forEach(c=>o[c]=JSON.stringify(s[c]||[])); o.settings = JSON.stringify(s.settings||{}); return o; }
 // Returns true when the data was loaded.
@@ -3333,6 +3471,7 @@ async function ownerLoad(quiet){
   SY.known = Object.fromEntries(SYNC_COLLS.map(c=>[c, S[c].map(x=>x.id)]));
   SY.synced = syncSnapshot(S);
   Object.assign(SY, { ready:true, loading:false, err:'', savedAt:Date.now() });
+  if (ownerMigrate()) save();
   if (!quiet) render();
   else if (before !== JSON.stringify(SY.synced) && !M) { const y=window.scrollY; render(); window.scrollTo(0,y); }
   else syncBadge();
@@ -3487,6 +3626,7 @@ function route(){
   closeModal(); render();
   window.scrollTo({top:(view==='shop' && prev==='product') ? ui.homeY : 0, behavior:'instant'});
   if (h==='balance'){ M={kind:'balance',err:''}; renderModal(); }
+  if (h==='review'){ M={kind:'review',step:'form',rating:0,err:''}; renderModal(); }
 }
 window.addEventListener('hashchange', route);
 
@@ -3499,7 +3639,8 @@ document.addEventListener('click', e=>{
     case 'home': if(view==='owner'){ location.hash='owner'; } else if(view==='product'){ ui.homeY=0; location.hash=''; } else window.scrollTo({top:0,behavior:'smooth'}); break;
     case 'open-item': ui.homeY = window.scrollY; ui.fromHome = view==='shop'; if (view==='product' && location.hash==='#item-'+id){ e.preventDefault(); } break;
     case 'back': if (ui.fromHome && history.length>1) history.back(); else { location.hash=''; } break;
-    case 'share': { const p=S.products.find(x=>x.id===id); const url=location.href.split('#')[0]+'#item-'+id; copy(`${fullName(p)} — ${peso(minMonthly(p))}${t('perMo')}\n${url}`); break; }
+    case 'share': { const p=S.products.find(x=>x.id===id); const url=location.href.split('#')[0]+'#item-'+id, text=`${fullName(p)} — ${peso(minMonthly(p))}${t('perMo')}`;
+      if (navigator.share && isPhone()) navigator.share({ title:fullName(p), text, url }).catch(()=>{}); else copy(`${text}\n${url}`); break; }
     case 'open-terms': openOffer(id,'terms'); break;
     case 'budget': ui.budget = ui.budget===el.dataset.b ? '' : el.dataset.b; ui.shown=0; updateCatalog(); break;
     case 'hot-only': ui.hotOnly = !ui.hotOnly; ui.shown=0; updateCatalog(); if (ui.hotOnly) document.getElementById('catalogwrap')?.scrollIntoView({behavior:'smooth'}); break;
@@ -3583,8 +3724,18 @@ document.addEventListener('click', e=>{
     case 'card-del-yes': S.cards=S.cards.filter(c=>c.id!==id); S.accounts.forEach(a=>{ if(a.cardId===id) a.cardId=''; }); ui.pendingCardDel=null; save(); render(); toast('Card removed'); break;
     case 'approve': M={kind:'approve',id,err:''}; renderModal(); break;
     case 'edit-quote': M={kind:'editquote',id,err:''}; renderModal(); break;
-    case 'mail': M={kind:'sendmail',id,type:el.dataset.type,err:''}; renderModal(); break;
+    case 'mail': M={kind:'sendmail',id,type:el.dataset.type,payId:el.dataset.pay||'',fromCust:M?.fromCust,err:''}; renderModal(); break;
     case 'decline': S.quotes.find(q=>q.id===id).status='Declined'; save(); render(); toast('Request declined'); break;
+    case 'q-archive': S.quotes.find(q=>q.id===id).archived=true; save(); render(); toast('Request archived'); break;
+    case 'q-unarchive': delete S.quotes.find(q=>q.id===id).archived; save(); render(); toast('Request moved back'); break;
+    case 'q-del': ui.pendingQDel=id; render(); break;
+    case 'q-del-no': ui.pendingQDel=null; render(); break;
+    case 'q-del-yes': S.quotes=S.quotes.filter(q=>q.id!==id); ui.pendingQDel=null; save(); render(); toast('Request deleted'); break;
+    case 'prod-copy': { const p=S.products.find(x=>x.id===id); if(!p) break; const c={...JSON.parse(JSON.stringify(p)), id:uid('p'), name:p.name+' (copy)', hot:false, sample:false}; S.products.splice(S.products.indexOf(p)+1,0,c); save(); render(); ui.pfUploading=0; M={kind:'product',id:c.id,err:''}; renderModal(); toast('Copy made. Change the name, color or price.'); break; }
+    case 'pay-edit': M={kind:'pay',a:el.dataset.a,n:+el.dataset.n,editId:id,back:true,fromCust:M?.fromCust,err:''}; renderModal(); break;
+    case 'sample-ag': if (M && M.kind==='offer'){ M.step='sample'; renderModal(); } break;
+    case 'sample-ag-back': M.step='terms'; renderModal(); break;
+    case 'sample-ag-req': M.step='form'; M.err=''; renderModal(); break;
     case 'reopen': S.quotes.find(q=>q.id===id).status='Pending Review'; save(); render(); break;
     case 'complete': S.quotes.find(q=>q.id===id).status='Completed'; save(); render(); toast('Marked completed'); break;
     case 'open-acct': if(id){ const fc = M&&M.kind==='customer' ? M.key : (M&&M.kind==='account'?M.fromCust:null); M={kind:'account',id,fromCust:fc}; renderModal(); } break;
@@ -3730,6 +3881,7 @@ document.addEventListener('submit', e=>{
     const f = Object.fromEntries(new FormData(form));
     Object.assign(S.settings, { shopName:f.shopName.trim()||'AbotVida', tagline:(f.tagline||'').trim(), messengerUrl:f.messengerUrl.trim(), ownerEmail:f.ownerEmail.trim(), dueSoonDays:Math.max(1,Math.min(31,+f.dueSoonDays||7)), reminderTemplate:f.reminderTemplate.trim()||S.settings.reminderTemplate, penaltyEn:(f.penaltyEn||'').trim(),
       ...(API_URL ? { autoEmail: !!f.autoEmail } : {}), newCustLimit: f.newCustLimit==='' ? '' : Math.max(0, Math.round(+f.newCustLimit||0)), chatOn: !!f.chatOn,
+      sukiOff: f.sukiOff==='' ? '' : Math.max(0, Math.round(+f.sukiOff||0)), payAccounts: String(f.payAccounts||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).join('\n'),
       shopInfo:{ fbPage:(f.si_fbPage||'').trim(), location:(f.si_location||'').trim(), hours:(f.si_hours||'').trim(), deliveryAreas:(f.si_deliveryAreas||'').trim(), dtiNo:(f.si_dtiNo||'').trim(), privacyEmail:(f.si_privacyEmail||'').trim() } });
     save(); render(); toast('Settings saved');
   }
@@ -3865,6 +4017,7 @@ async function chatInit(){
 }
 
 if (API_URL) initSync();
+else if (ownerMigrate()) save();   // preview: same one-time updates on the sample data
 route();
 chatInit();
 </script>

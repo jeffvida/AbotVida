@@ -12,7 +12,7 @@
  * there so the sheet is easy to read. Make changes in the owner dashboard, not here.
  */
 
-const VERSION = 1;
+const VERSION = 2;   // Dec 9, 2026: balance second check, receipts, Suki, fully paid count, ₱500 penalty
 const COLLECTIONS = ['products', 'quotes', 'accounts', 'reviews', 'notes', 'cards', 'banners', 'gallery'];
 const DURATIONS = [1, 2, 3, 6, 9, 12, 18, 24];
 const TOKEN_DAYS = 30;              // how long the owner stays signed in on a device
@@ -41,9 +41,9 @@ const LAYOUT = {
   gallery: { tab: 'Photos', cols: ['ID', 'Caption', 'Shown'], row: g => [g.id, g.caption, g.visible === false ? '' : 'Yes'] },
 };
 const SETTINGS_TAB = 'Settings';
-const PUBLIC_SETTINGS = ['shopName', 'tagline', 'logo', 'messengerUrl', 'penaltyEn', 'showSocial', 'shopInfo', 'goodToKnow', 'faq', 'reqTerms', 'chatOn', 'chatLogo'];   // shopInfo: Facebook Page, location, hours, delivery areas, DTI no., privacy email
+const PUBLIC_SETTINGS = ['shopName', 'tagline', 'logo', 'messengerUrl', 'penaltyEn', 'showSocial', 'shopInfo', 'goodToKnow', 'faq', 'reqTerms', 'chatOn', 'chatLogo', 'payAccounts', 'sukiOff'];   // shopInfo: Facebook Page, location, hours, delivery areas, DTI no., privacy email
 const DEFAULT_SETTINGS = { shopName: 'AbotVida', tagline: 'Mas abot, mas saya.', logo: '', messengerUrl: 'https://m.me/', ownerEmail: '', dueSoonDays: 7, shopInfo: {},
-  penaltyEn: 'A penalty is added for every late payment. Please pay on or before your due date.',
+  penaltyEn: 'A ₱500 penalty is added for every late payment. Please pay on or before your due date.',
   reminderTemplate: 'Hi {name}, this is a friendly reminder that your installment payment of {amount} is due on {date}. Please message us if you have any questions. Thank you!' };
 
 /* ============================== Web app ============================== */
@@ -115,10 +115,12 @@ function appendRec(name, rec) {
   const d = JSON.stringify(rec); if (d.length > 49000) fail('tooBig');
   sh.appendRow(L.row(rec).map(v => v == null ? '' : v).concat([d]));
 }
+const PENALTY_OLD = 'A penalty is added for every late payment. Please pay on or before your due date.';
 function readSettings() {
   const sh = sheetFor(SETTINGS_TAB, ['Setting', 'Value']), n = sh.getLastRow(), out = Object.assign({}, DEFAULT_SETTINGS);
   if (n < 2) return out;
   sh.getRange(2, 1, n - 1, 2).getValues().forEach(([k, v]) => { if (!k) return; try { out[k] = JSON.parse(v); } catch (e) { out[k] = v; } });
+  if (String(out.penaltyEn || '').trim() === PENALTY_OLD) out.penaltyEn = DEFAULT_SETTINGS.penaltyEn;   // old text without the amount
   return out;
 }
 function writeSettings(s) {
@@ -161,15 +163,19 @@ function digits(s) { let d = String(s || '').replace(/\D/g, ''); if (d.indexOf('
 function catalog() {
   const s = readSettings(), pub = {};
   PUBLIC_SETTINGS.forEach(k => { if (s[k] !== undefined) pub[k] = s[k]; });
-  const sold = {};
-  readColl('accounts').forEach(a => { if (!a.cancelled && !a.sample && a.productId) sold[a.productId] = (sold[a.productId] || 0) + 1; });
+  const sold = {}; let paidOff = 0;
+  readColl('accounts').forEach(a => {
+    if (a.cancelled || a.sample) return;
+    if (a.productId) sold[a.productId] = (sold[a.productId] || 0) + 1;
+    if ((a.schedule || []).length && a.schedule.every(i => (+i.paid || 0) >= (+i.amount || 0) - 0.001)) paidOff++;
+  });
   return {
     ok: true,
     products: readColl('products').map(p => { const o = Object.assign({}, p); delete o.sourceUrl; return o; }),   // where you buy stays private
     banners: readColl('banners').filter(b => b.visible !== false),
     gallery: readColl('gallery').filter(g => g.visible !== false && g.img),
     reviews: readColl('reviews').filter(r => r.status === 'Approved').map(r => ({ id: r.id, name: r.name, item: r.item, rating: r.rating, text: r.text, at: r.at, status: r.status })),
-    settings: pub, sold: sold,
+    settings: pub, sold: sold, paidOff: paidOff,   // paidOff: real number of fully paid accounts (the shop shows it from 3)
   };
 }
 // Light protection against spam: at most 6 submissions per number per hour, 300 per hour in total.
@@ -228,7 +234,8 @@ function submitReview(b) {
     return { ok: true };
   });
 }
-// "Check my balance": the customer enters the mobile number they used. Every account on that number that still has
+// "Check my balance": the customer enters the mobile number they used plus a second check: the request reference number
+// (MQ-…) or their first name. A wrong second check gets the same answer as an unknown number. Every account on that number that still has
 // payments left is sent back, plus requests still being reviewed. Only what the customer needs is included:
 // first name, item, amounts and dates. No full name, contact details, notes or card info.
 // Lookups are limited (20 per number and 600 in total per hour, and 300 numbers not found per hour) to slow down guessing.
@@ -241,7 +248,11 @@ function checkBalance(b) {
   const mine = x => digits(x).slice(-10) === phone;
   const quotes = readColl('quotes').filter(q => mine(q.contact) && !q.sample);
   const accts = readColl('accounts').filter(a => mine((a.customer || {}).contact) && !a.cancelled && !a.sample);
-  if (!quotes.length && !accts.length) { c.put('bl_miss', String(miss + 1), 3600); fail('errBalNone'); }
+  const chk = String(b.check || '').trim().toLowerCase(), ref = chk.replace(/\s+/g, ''), word = chk.split(/\s+/)[0] || '';
+  const refs = quotes.map(q => q.id).concat(accts.map(a => a.quoteId)).map(x => String(x || '').toLowerCase());
+  const names = quotes.map(q => q.name).concat(accts.map(a => (a.customer || {}).name)).map(x => String(x || '').trim().toLowerCase().split(/\s+/)[0]);
+  const ok = chk && (refs.indexOf(ref) >= 0 || refs.indexOf('mq-' + ref) >= 0 || (word.length >= 2 && names.indexOf(word) >= 0));
+  if ((!quotes.length && !accts.length) || !ok) { c.put('bl_miss', String(miss + 1), 3600); fail('errBalNone'); }
   const T = todayStr(), soon = +readSettings().dueSoonDays || 7;
   const view = a => {
     const sched = (a.schedule || []).map(it => {
@@ -249,9 +260,12 @@ function checkBalance(b) {
       return { n: it.n, due: it.due, amount: amount, paid: round2(paid), status: paid >= amount - 0.001 ? 'Paid' : d < 0 ? 'Overdue' : d <= soon ? 'Due' : 'Upcoming' };
     });
     const paid = round2(sched.reduce((s, i) => s + i.paid, 0)), next = sched.filter(i => i.status !== 'Paid')[0] || null;
+    const receipts = [];
+    (a.schedule || []).forEach(it => (it.payments || []).forEach(p => receipts.push({ n: it.n, date: p.date, amount: round2(p.amount), rcpt: p.rcpt || '', method: p.method || '' })));
+    receipts.sort((x, y) => String(y.date).localeCompare(String(x.date)));
     return { ref: a.quoteId, item: a.productName, price: a.price, months: a.months, monthly: a.monthly, paid: paid, balance: round2(a.price - paid),
       status: !next ? 'Fully Paid' : sched.some(i => i.status === 'Overdue') ? 'Overdue' : 'Active',
-      next: next ? { n: next.n, due: next.due, amount: round2(next.amount - next.paid), status: next.status } : null, schedule: sched };
+      next: next ? { n: next.n, due: next.due, amount: round2(next.amount - next.paid), status: next.status } : null, schedule: sched, receipts: receipts.slice(0, 24) };
   };
   const all2 = accts.map(view), open = all2.filter(a => a.status !== 'Fully Paid');
   const who = (accts[0] && accts[0].customer && accts[0].customer.name) || (quotes[0] && quotes[0].name) || '';
@@ -289,6 +303,7 @@ function notifyOwner(q) {
     if (overdue.length) flags.push('⚠ Has overdue payments on ' + overdue.map(a => a.productName).join(', '));
     else if (accts.length) flags.push('Returning customer: ' + accts.length + ' purchase' + (accts.length > 1 ? 's' : '') + ' before (' + accts.map(a => a.productName).join(', ') + ')');
     const proven = accts.some(a => (a.schedule || []).length && (a.schedule || []).every(i => (+i.paid || 0) >= (+i.amount || 0) - 0.001));
+    if (proven && !overdue.length) flags.push('★ Suki: has fully paid a purchase before' + (+s.sukiOff ? ' (Suki discount ' + pesoText(s.sukiOff) + ' off the service charge)' : ''));
     if (+s.newCustLimit && !proven && +q.price > +s.newCustLimit) flags.push('⚠ First purchase above your first-purchase limit of ' + pesoText(s.newCustLimit));
     const custom = q.custom && !q.price, mo = q.months ? q.months + (q.months === 1 ? ' month' : ' months') : 'Not sure yet';
     const rows = [['Item', q.productName + (custom ? ' (custom request)' : '')]];
@@ -527,7 +542,7 @@ function sendCustomerEmail(b) {
     opt.attachments = [pdf];
   }
   MailApp.sendEmail(opt);
-  const kind = /^(approval|agreement|reminder)$/.test(b.kind) ? b.kind : 'email';
+  const kind = /^(approval|agreement|reminder|receipt|paidoff)$/.test(b.kind) ? b.kind : 'email';
   try {
     sheetFor(LOG_TAB, LOG_COLS).appendRow([new Date(), clip(b.customer, 80), to, clip(b.item, 200), b.n ? String(b.n) : '', '', 'sent by owner: ' + kind, '',
       JSON.stringify({ at: Date.now(), accountId: clip(b.accountId, 40), n: +b.n || null, type: 'manual-' + kind, email: to })]);

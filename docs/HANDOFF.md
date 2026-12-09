@@ -1,4 +1,4 @@
-# AbotVida: project handoff (as of Nov 6, 2026, morning)
+# AbotVida: project handoff (as of Dec 9, 2026)
 
 ## Business
 - **AbotVida**: installment (hulugan) online shop in the Philippines. Formerly Mara Online Shop, then MPVida.
@@ -47,6 +47,21 @@
   - Sheet menu: AbotVida → Set up sheets / Set owner password / Sign out all devices / Set up email reminders / Send email reminders now.
 - **Project files:** abotvida-site/index.html, abotvida-site/apps-script/Code.gs and SETUP.md, abotvida-site/abotvida-logo.svg.
 - The old Cloudflare project "sparkling-fire-ae80" can be deleted.
+
+## Dec 9, 2026: trust, Suki and owner tools (branch `preview/trust-loyalty`, waiting for "push it live")
+- **Late payment penalty is ₱500.** The old placeholder text is replaced automatically (site, Code.gs reminders and the dashboard on next load).
+- **Check my balance** now asks for the mobile number **plus** the reference number (MQ-…) or first name. A wrong second check gets the same "not found" answer. Shows **Payments received** with receipt numbers, a **Pay safely** note, and a **★ Suki** thank-you for customers with a fully paid account.
+- **Pay safely / anti-scam:** Settings → Shown to customers → **Official payment accounts** (one per line, partial numbers). Shown on Check my balance, receipts, the agreement terms and a new FAQ "How do I know I'm paying the real AbotVida?" (`{paySafe}` placeholder; added once to the saved FAQ). Blank: customers are told to pay only to the account given in the Facebook Page chat.
+- **Receipts:** every payment gets a receipt number (R-YYMMDD-XXX; older payments got one on first load). After recording a payment, a receipt email opens prefilled (only when the customer has an email; Send or "Skip, don't email"). Payment history has Edit and Receipt buttons.
+- **Fully paid = automatic:** the last payment marks the account fully paid (`paidOffAt`) and the request Completed, then opens a **Fully paid thank-you email** with a review link (`#review` opens the review form) and the Suki discount if set.
+- **Suki:** customers with a fully paid account get a ★ Suki tag on requests and customers, a ★ line in the new-request email, and (if **Settings → Suki discount** is set) a pre-ticked discount on the service charge at approval (`sukiOff` saved on the request). Blank = no discount.
+- **Real track record:** the trust strip shows "N accounts fully paid" once there are at least 3 (counted by Code.gs `paidOff`).
+- **Done screen:** "What happens next" steps; term picker has **See a sample agreement for this term**.
+- **Quote requests:** Archive (Declined/Completed), Archived filter, Unarchive, Delete (Declined or archived requests without an account, with confirm).
+- **Products:** Copy button (for another color/size). **Payments:** Edit.
+- **Add to home screen:** `manifest.webmanifest`, `icon-192.png`, `icon-512.png`. Product Share uses the phone's share sheet.
+- **Code.gs version 2** must be pasted and deployed as a New version for: the balance second check, receipts on the balance page, `paidOff` count, `payAccounts`/`sukiOff` reaching customers, Suki line in emails, receipt/paidoff email logging.
+- Still needed from the owner: official payment account names, Suki discount amount, privacy email (optional).
 
 ## Website: customer side
 - Header: logo, search, dark/light toggle, Messenger (icon only on phones). No visible Owner button for visitors.

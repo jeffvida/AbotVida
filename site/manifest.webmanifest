@@ -1,0 +1,15 @@
+{
+  "name": "AbotVida",
+  "short_name": "AbotVida",
+  "description": "Gadgets, appliances and furniture with hulugan (installment). Mas abot, mas saya.",
+  "start_url": "./?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEF2F7",
+  "theme_color": "#14234B",
+  "lang": "en-PH",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
